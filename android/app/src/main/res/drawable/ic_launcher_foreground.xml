@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- soft shadow behind the paper photo card -->
+    <path
+        android:fillColor="#000000"
+        android:fillAlpha="0.35"
+        android:pathData="M42,31 H68 A10,10 0 0 1 78,41 V67 A10,10 0 0 1 68,77 H42 A10,10 0 0 1 32,67 V41 A10,10 0 0 1 42,31 Z" />
+    <!-- warm paper card -->
+    <path
+        android:fillColor="#F5F2EA"
+        android:pathData="M41,29 H67 A10,10 0 0 1 77,39 V65 A10,10 0 0 1 67,75 H41 A10,10 0 0 1 31,65 V39 A10,10 0 0 1 41,29 Z" />
+    <!-- landscape clipped to the card -->
+    <group android:name="cardArt">
+        <clip-path
+            android:name="cardClip"
+            android:pathData="M41,29 H67 A10,10 0 0 1 77,39 V65 A10,10 0 0 1 67,75 H41 A10,10 0 0 1 31,65 V39 A10,10 0 0 1 41,29 Z" />
+        <path
+            android:fillColor="#DDFB67"
+            android:pathData="M63.5,42.5m-5.1,0a5.1,5.1 0 1,0 10.2,0a5.1,5.1 0 1,0 -10.2,0" />
+        <path
+            android:fillColor="#252A21"
+            android:pathData="M31,60 L42,49 L51,58 L59,51 L77,64 L77,75 L31,75 Z" />
+        <path
+            android:fillColor="#3E4D2A"
+            android:pathData="M31,67 C39,63 45,64 51,65 C58,61 63,64 69,67 L77,67 L77,75 L31,75 Z" />
+    </group>
+    <!-- lime lens badge -->
+    <path
+        android:fillColor="#101113"
+        android:strokeColor="#DDFB67"
+        android:strokeWidth="2.5"
+        android:pathData="M71.5,68.5m-9.4,0a9.4,9.4 0 1,0 18.8,0a9.4,9.4 0 1,0 -18.8,0" />
+    <path
+        android:fillColor="#DDFB67"
+        android:pathData="M71.5,68.5m-3.5,0a3.5,3.5 0 1,0 7,0a3.5,3.5 0 1,0 -7,0" />
+</vector>

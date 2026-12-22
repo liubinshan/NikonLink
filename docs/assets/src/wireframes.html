@@ -1,0 +1,948 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NikonLink — UI wireframes</title>
+<style>
+  :root {
+    --ink: #101113;
+    --ink-2: #1a1c1f;
+    --paper: #f5f2ea;
+    --paper-2: #ece8dd;
+    --white: #fffdf8;
+    --muted: #77766f;
+    --muted-2: #9b998f;
+    --line: rgba(16, 17, 19, .10);
+    --line-dark: rgba(255, 255, 255, .13);
+    --lime: #ddfb67;
+    --lime-ink: #151a08;
+    --green: #8be8ae;
+    --red: #ff5a4f;
+    --amber: #ffbe55;
+    --blue: #a9c7ff;
+    --mono: "SF Mono", "JetBrains Mono", "Roboto Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; padding: 0; background: #f5f2ea; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+      "Helvetica Neue", "Noto Sans SC", Arial, sans-serif;
+    color: var(--ink);
+  }
+  .frame {
+    width: 438px;
+    padding: 24px;
+    background: #f5f2ea;
+    display: inline-block;
+    vertical-align: top;
+  }
+  .phone {
+    width: 390px;
+    height: 844px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 44px;
+    background: var(--paper);
+    box-shadow: 0 22px 50px rgba(20, 20, 16, .18), 0 2px 0 rgba(255, 255, 255, .7) inset;
+  }
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .status {
+    height: 48px;
+    padding: 12px 26px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    z-index: 5;
+  }
+  .status .icons { display: flex; align-items: center; gap: 6px; }
+  .status svg { display: block; }
+  .status.light { color: #fff; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .grow { flex: 1 1 auto; }
+  .eyebrow {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .pill.lime { background: var(--lime); color: var(--lime-ink); }
+  .pill.dark { background: rgba(255,255,255,.10); color: #fff; border: 1px solid rgba(255,255,255,.12); }
+  .pill.glass { background: rgba(10, 12, 12, .48); color: #fff; backdrop-filter: blur(12px); }
+  .icon-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(255, 255, 255, .74);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    flex: 0 0 auto;
+  }
+  .icon-btn.dark { background: rgba(255,255,255,.09); border-color: var(--line-dark); color: #fff; }
+  .btn {
+    height: 54px; border-radius: 18px; border: 0;
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 15px; font-weight: 800; letter-spacing: -.01em;
+    font-family: inherit;
+  }
+  .btn.lime { background: var(--lime); color: var(--lime-ink); }
+  .btn.dark { background: var(--ink); color: #fff; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.light-ghost { background: rgba(255,255,255,.06); color: #fff; border: 1px solid var(--line-dark); }
+
+  /* ---------- 01 onboarding ---------- */
+  #onboarding .screen { background: #101210; color: #f7f5ee; }
+  #onboarding .status { color: #f7f5ee; }
+  .ob-top { padding: 14px 22px 0; display: flex; justify-content: space-between; align-items: center; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; letter-spacing: -.01em; }
+  .brand-mark { width: 20px; height: 20px; border-radius: 7px; background: var(--lime); position: relative; }
+  .brand-mark::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; border: 2px solid #111; }
+  .ob-step { font-size: 11px; color: rgba(255,255,255,.5); letter-spacing: .08em; }
+  .ob-copy { padding: 28px 24px 0; position: relative; z-index: 2; }
+  .ob-copy h1 { font-size: 40px; line-height: 1.08; letter-spacing: -.045em; margin: 0 0 14px; font-weight: 800; }
+  .ob-copy p { margin: 0; font-size: 14px; line-height: 1.65; color: rgba(255,255,255,.64); max-width: 300px; }
+  .ob-visual { position: relative; height: 256px; margin-top: 12px; }
+  .ob-orbit {
+    position: absolute; width: 300px; height: 300px; border-radius: 50%;
+    border: 1px solid rgba(221, 251, 103, .18);
+    left: 56px; top: 10px;
+  }
+  .ob-orbit::before {
+    content: ""; position: absolute; inset: 44px; border-radius: 50%;
+    border: 1px dashed rgba(221, 251, 103, .2);
+  }
+  .ob-camera {
+    position: absolute; right: 22px; top: 68px; width: 188px; height: 122px;
+    border-radius: 26px; background: linear-gradient(150deg, #343b28 0%, #1b1f16 68%);
+    border: 1px solid rgba(255,255,255,.15);
+    box-shadow: 0 20px 40px rgba(0,0,0,.38);
+    transform: rotate(-5deg);
+  }
+  .ob-camera::before {
+    content: ""; position: absolute; left: 22px; top: -14px; width: 64px; height: 26px;
+    border-radius: 10px 10px 0 0; background: #2a2f21; border: 1px solid rgba(255,255,255,.12);
+  }
+  .ob-camera::after {
+    content: ""; position: absolute; left: 20px; top: 26px; width: 12px; height: 12px;
+    border-radius: 50%; background: var(--lime); opacity: .85;
+  }
+  .ob-lens {
+    position: absolute; right: 8px; top: 12px; width: 92px; height: 92px; border-radius: 50%;
+    background: radial-gradient(circle at 40% 36%, #719071 0%, #263a32 32%, #0b1110 67%, #2d3428 100%);
+    border: 7px solid #20251b; box-shadow: 0 0 0 1px rgba(255,255,255,.2), inset 0 0 18px rgba(0,0,0,.7);
+  }
+  .ob-lens::before { content: ""; position: absolute; inset: 20px; border-radius: 50%; border: 1px solid rgba(221,251,103,.32); }
+  .ob-lens::after { content: ""; position: absolute; left: 22px; top: 17px; width: 17px; height: 13px; border-radius: 50%; background: rgba(255,255,255,.35); filter: blur(4px); }
+  .ob-phone {
+    position: absolute; left: 28px; top: 48px; width: 104px; height: 190px; border-radius: 24px;
+    background: #090a09; border: 3px solid #35372e; box-shadow: 0 22px 44px rgba(0,0,0,.42);
+    transform: rotate(5deg); overflow: hidden;
+  }
+  .ob-phone-screen {
+    position: absolute; inset: 8px; border-radius: 17px;
+    background: linear-gradient(180deg, #2a3320 0%, #182012 46%, #0d0f0c 100%);
+    overflow: hidden;
+  }
+  .ob-phone-screen::before {
+    content: ""; position: absolute; left: 10px; top: 13px; width: 54px; height: 5px; border-radius: 999px; background: var(--lime); opacity: .9;
+  }
+  .ob-phone-screen::after {
+    content: ""; position: absolute; left: 10px; top: 28px; width: 38px; height: 3px; border-radius: 999px; background: rgba(255,255,255,.28);
+  }
+  .ob-wifi {
+    position: absolute; left: 142px; top: 52px; width: 52px; height: 52px; border-radius: 50%;
+    background: var(--lime); display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 10px 24px rgba(221,251,103,.2); z-index: 3;
+  }
+  .ob-sheet {
+    position: absolute; left: 0; right: 0; bottom: 0; border-radius: 30px 30px 0 0;
+    background: var(--paper); color: var(--ink);
+    padding: 20px 22px 26px; z-index: 4;
+  }
+  .ob-sheet h2 { margin: 0 0 13px; font-size: 18px; letter-spacing: -.02em; }
+  .ob-steps { display: flex; flex-direction: column; gap: 10px; margin-bottom: 15px; }
+  .ob-row { display: flex; gap: 11px; align-items: flex-start; }
+  .ob-num {
+    width: 23px; height: 23px; flex: 0 0 23px; border-radius: 50%; background: var(--ink); color: var(--lime);
+    display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800;
+  }
+  .ob-row p { margin: 0; font-size: 13px; line-height: 1.5; color: #3c3c38; }
+  .ob-row b { color: var(--ink); font-weight: 700; }
+  .ob-note { display: flex; align-items: center; gap: 7px; margin: 0 0 14px; font-size: 11px; color: #6f6e66; }
+  .ob-sheet .btn { width: 100%; }
+  .ob-link { text-align: center; font-size: 12px; color: #6d6c64; margin-top: 12px; }
+
+  /* ---------- 02 home ---------- */
+  #home .screen { background: var(--paper); }
+  .home-head { padding: 10px 20px 0; display: flex; align-items: flex-start; justify-content: space-between; }
+  .home-head .eyebrow { margin-bottom: 2px; }
+  .home-head h1 { margin: 0; font-size: 32px; line-height: 1.05; letter-spacing: -.04em; }
+  .home-body { padding: 16px 16px 0; display: flex; flex-direction: column; gap: 12px; }
+  .device-card {
+    height: 190px; border-radius: 28px; position: relative; overflow: hidden; color: #fff;
+    background: radial-gradient(130% 130% at 86% 26%, #3e4d2a 0%, #1d2417 39%, #111310 78%);
+    border: 1px solid rgba(255,255,255,.1);
+    box-shadow: 0 15px 30px rgba(20, 24, 12, .16);
+    padding: 20px 20px 18px;
+  }
+  .device-card .top { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 2; }
+  .device-card .ghost-pill { color: rgba(255,255,255,.55); font-size: 11px; display: flex; align-items: center; gap: 5px; }
+  .device-name { font-size: 44px; font-weight: 800; letter-spacing: -.055em; line-height: 1; margin-top: 17px; position: relative; z-index: 2; }
+  .device-sub { font-size: 12px; color: rgba(255,255,255,.55); margin-top: 5px; position: relative; z-index: 2; }
+  .device-stats { position: absolute; left: 20px; bottom: 17px; display: flex; align-items: center; gap: 15px; z-index: 2; font-size: 11px; color: rgba(255,255,255,.75); }
+  .device-stat { display: flex; align-items: center; gap: 5px; }
+  .lens-deco {
+    position: absolute; width: 150px; height: 150px; border-radius: 50%; right: -24px; bottom: -20px;
+    background: radial-gradient(circle at 38% 34%, #8da37d 0%, #405438 25%, #19231a 54%, #090c09 80%);
+    border: 10px solid #242a1e; box-shadow: 0 0 0 1px rgba(255,255,255,.16), 0 16px 30px rgba(0,0,0,.42);
+  }
+  .lens-deco::before { content: ""; position: absolute; inset: 33px; border-radius: 50%; border: 1px solid rgba(221,251,103,.28); }
+  .lens-deco::after { content: ""; position: absolute; left: 35px; top: 28px; width: 21px; height: 15px; border-radius: 50%; background: rgba(255,255,255,.28); filter: blur(5px); transform: rotate(-25deg); }
+  .new-card {
+    border-radius: 24px; background: var(--white); border: 1px solid rgba(16,17,19,.06);
+    padding: 16px 16px 14px; position: relative;
+    box-shadow: 0 8px 22px rgba(40, 36, 26, .05);
+  }
+  .new-card .kicker { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 800; letter-spacing: .12em; color: #5b6c20; margin-bottom: 7px; }
+  .new-card .kicker .spark { width: 7px; height: 7px; border-radius: 50%; background: #7b9c22; }
+  .new-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .new-card h3 { margin: 0 0 5px; font-size: 20px; letter-spacing: -.03em; line-height: 1.1; }
+  .new-card .meta { font-size: 11px; color: #79766d; line-height: 1.5; }
+  .new-card .cta { margin-top: 12px; display: flex; align-items: center; gap: 14px; }
+  .new-card .btn { height: 44px; border-radius: 14px; padding: 0 18px; font-size: 14px; }
+  .new-card .text-link { font-size: 12px; font-weight: 700; color: #4c4b45; padding: 10px 0; }
+  .quick-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .qtile { border-radius: 24px; padding: 16px; min-height: 130px; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden; }
+  .qtile.dark { background: #181a16; color: #fff; }
+  .qtile.light { background: #e9e4d8; color: var(--ink); }
+  .qtile .qt-icon { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
+  .qtile.dark .qt-icon { background: var(--lime); color: var(--lime-ink); }
+  .qtile.light .qt-icon { background: rgba(255,255,255,.7); }
+  .qtile h4 { margin: 0 0 3px; font-size: 16px; letter-spacing: -.02em; }
+  .qtile p { margin: 0; font-size: 10px; line-height: 1.45; opacity: .6; }
+  .qtile .arrow { position: absolute; right: 14px; top: 14px; opacity: .45; }
+  .recent-line { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px; font-size: 11px; color: #838177; }
+  .tabbar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 84px; z-index: 20;
+    background: rgba(245, 242, 234, .94); backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(16,17,19,.07);
+    display: flex; align-items: flex-start; justify-content: space-around; padding-top: 11px;
+  }
+  .tab { width: 86px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: #9a978c; position: relative; }
+  .tab.active { color: var(--ink); }
+  .tab.active::after { content: ""; position: absolute; bottom: -9px; width: 4px; height: 4px; border-radius: 50%; background: #96b82e; }
+  .tab .badge { position: absolute; top: -3px; right: 23px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: var(--lime); font-size: 9px; display: flex; align-items: center; justify-content: center; }
+  .home-content { padding-bottom: 98px; }
+
+  /* ---------- 03 remote ---------- */
+  #remote .screen { background: #090a09; color: #f6f5ef; }
+  .rm-top { padding: 4px 16px 0; display: flex; align-items: center; justify-content: space-between; }
+  .rm-title { text-align: center; line-height: 1.2; }
+  .rm-title b { display: block; font-size: 14px; letter-spacing: -.01em; }
+  .rm-title span { font-size: 9px; color: rgba(255,255,255,.42); letter-spacing: .08em; }
+  .viewfinder {
+    position: relative; margin: 13px 12px 0; height: 260px; border-radius: 25px; overflow: hidden;
+    background: #34433d; box-shadow: 0 0 0 1px rgba(255,255,255,.08);
+  }
+  .viewfinder svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .vf-shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5,7,8,.42) 0%, rgba(5,7,8,0) 30%, rgba(5,7,8,0) 72%, rgba(5,7,8,.36) 100%); }
+  .vf-top { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: space-between; align-items: center; z-index: 2; }
+  .vf-bottom { position: absolute; left: 12px; right: 12px; bottom: 11px; display: flex; justify-content: space-between; align-items: center; z-index: 2; font-size: 10px; color: rgba(255,255,255,.82); }
+  .af-box { position: absolute; left: 46%; top: 39%; width: 74px; height: 74px; z-index: 2; }
+  .af-box i { position: absolute; width: 14px; height: 14px; border: 2px solid var(--lime); }
+  .af-box i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+  .af-box i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+  .af-box i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+  .af-box i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+  .af-box span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 8px; font-weight: 800; letter-spacing: .1em; color: var(--lime); }
+  .rm-hint { text-align: center; color: rgba(255,255,255,.45); font-size: 10px; margin-top: 9px; letter-spacing: .01em; }
+  .seg-wrap { display: flex; justify-content: center; margin-top: 12px; }
+  .seg { display: flex; padding: 3px; gap: 2px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.07); }
+  .seg span { height: 29px; padding: 0 23px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: rgba(255,255,255,.55); }
+  .seg span.on { background: #f4f2e9; color: #131411; }
+  .param-strip { margin: 13px 13px 0; display: flex; gap: 5px; }
+  .param { flex: 1 1 0; min-width: 0; height: 57px; border-radius: 15px; background: rgba(255,255,255,.065); border: 1px solid rgba(255,255,255,.075); padding: 8px 6px 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; position: relative; }
+  .param small { font-size: 8px; letter-spacing: .05em; color: rgba(255,255,255,.38); white-space: nowrap; }
+  .param b { font-size: 13px; font-weight: 700; font-family: var(--mono); letter-spacing: -.02em; white-space: nowrap; }
+  .param:first-child { background: var(--lime); color: var(--lime-ink); border-color: transparent; }
+  .param:first-child small { color: rgba(21,26,8,.55); }
+  .param.disabled { opacity: .34; }
+  .rm-controls { display: flex; align-items: center; justify-content: space-between; padding: 0 38px; margin-top: 24px; }
+  .round-ctl { display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 9px; color: rgba(255,255,255,.45); }
+  .af-btn { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,.075); border: 1px solid rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: #fff; letter-spacing: .01em; }
+  .shutter { width: 88px; height: 88px; border-radius: 50%; border: 3px solid rgba(255,255,255,.95); display: flex; align-items: center; justify-content: center; }
+  .shutter i { width: 68px; height: 68px; border-radius: 50%; background: #fff; display: block; box-shadow: inset 0 -3px 4px rgba(0,0,0,.12); }
+  .last-thumb { width: 52px; height: 52px; border-radius: 16px; overflow: hidden; border: 1px solid rgba(255,255,255,.35); background: linear-gradient(150deg, #f0b271 0%, #7d6c5d 45%, #263a3b 100%); position: relative; }
+  .last-thumb::after { content: ""; position: absolute; left: 8px; bottom: 7px; width: 4px; height: 4px; border-radius: 50%; background: var(--lime); }
+  .rm-foot { margin-top: auto; padding: 0 22px 24px; display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 10px; color: rgba(255,255,255,.38); }
+  .rm-foot b { color: rgba(255,255,255,.63); font-weight: 600; }
+
+  /* ---------- 04 camera gallery ---------- */
+  #gallery .screen { background: var(--paper); }
+  .sub-head { padding: 4px 16px 0; display: flex; align-items: center; justify-content: space-between; }
+  .sub-head .title { font-size: 20px; font-weight: 800; letter-spacing: -.035em; }
+  .sub-head .action { font-size: 12px; font-weight: 700; color: #65635b; padding: 9px 5px; }
+  .gallery-meta { padding: 3px 18px 0; display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--muted); }
+  .chips { display: flex; gap: 6px; padding: 12px 16px 0; overflow: hidden; }
+  .chip { height: 34px; padding: 0 12px; border-radius: 999px; display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: #65635b; border: 1px solid rgba(16,17,19,.08); background: rgba(255,255,255,.34); white-space: nowrap; }
+  .chip.on { background: var(--ink); color: #fff; border-color: transparent; }
+  .chip .n { font-family: var(--mono); color: #8e9f3d; font-size: 10px; }
+  .chip.on .n { color: var(--lime); }
+  .date-row { padding: 17px 18px 8px; display: flex; align-items: baseline; justify-content: space-between; }
+  .date-row b { font-size: 13px; letter-spacing: -.01em; }
+  .date-row span { font-size: 10px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0 16px; }
+  .thumb { height: 109px; border-radius: 13px; position: relative; overflow: hidden; background: #cabfae; }
+  .thumb .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .thumb .check { position: absolute; right: 6px; top: 6px; width: 21px; height: 21px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.9); background: rgba(10,11,10,.28); display: flex; align-items: center; justify-content: center; z-index: 2; }
+  .thumb.sel { box-shadow: 0 0 0 3px var(--lime), 0 0 0 4.5px #101113 inset; }
+  .thumb.sel .check { background: var(--lime); border-color: var(--lime); }
+  .tag { position: absolute; left: 6px; bottom: 6px; height: 18px; padding: 0 6px; border-radius: 6px; display: flex; align-items: center; gap: 3px; background: rgba(9,10,10,.66); color: #fff; font-size: 8px; font-weight: 700; letter-spacing: .03em; backdrop-filter: blur(6px); z-index: 2; }
+  .tag.raw { background: rgba(221,251,103,.93); color: #1a2208; }
+  .tag.grp { background: rgba(255,253,248,.93); color: #161713; }
+  .thumb .stack { position: absolute; inset: 0; border-radius: 13px; background: #8b8a80; }
+  .gallery-bottom { position: absolute; left: 12px; right: 12px; bottom: 15px; height: 72px; border-radius: 23px; background: #111310; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 19px; box-shadow: 0 16px 32px rgba(16,17,10,.25); z-index: 10; }
+  .gallery-bottom .selinfo { line-height: 1.3; }
+  .gallery-bottom .selinfo b { font-size: 13px; display: block; }
+  .gallery-bottom .selinfo span { font-size: 10px; color: rgba(255,255,255,.46); }
+  .gallery-bottom .btn { height: 54px; border-radius: 17px; padding: 0 16px; font-size: 13px; }
+  .grid-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 130px; background: linear-gradient(180deg, rgba(245,242,234,0) 0%, var(--paper) 76%); z-index: 6; pointer-events: none; }
+
+  /* ---------- 05 transfer ---------- */
+  #transfer .screen { background: #f1ede3; }
+  .tr-top { padding: 2px 16px 0; display: flex; align-items: center; justify-content: space-between; }
+  .tr-heading { padding: 18px 22px 0; }
+  .tr-heading .eyebrow { margin-bottom: 6px; color: #777044; }
+  .tr-heading h1 { margin: 0; font-size: 30px; letter-spacing: -.04em; line-height: 1.08; }
+  .tr-heading p { margin: 8px 0 0; font-size: 12px; line-height: 1.5; color: #77746a; }
+  .tr-card { margin: 16px 16px 0; border-radius: 26px; background: var(--white); border: 1px solid rgba(16,17,19,.06); padding: 18px 17px 16px; box-shadow: 0 12px 30px rgba(40,36,26,.06); }
+  .tr-progress-top { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 13px; }
+  .tr-percent { font-size: 44px; line-height: .95; letter-spacing: -.06em; font-weight: 800; }
+  .tr-percent small { font-size: 18px; letter-spacing: -.03em; margin-left: 2px; }
+  .tr-eta { text-align: right; font-size: 11px; color: #7a776c; line-height: 1.5; }
+  .tr-eta b { display: block; font-size: 12px; color: #252620; font-weight: 700; }
+  .bar { height: 8px; border-radius: 99px; background: #e9e4d8; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 38%; border-radius: inherit; background: linear-gradient(90deg, #b7d54c 0%, #ddfb67 100%); }
+  .tr-stats { display: flex; justify-content: space-between; margin-top: 12px; font-size: 10px; color: #7b786e; }
+  .tr-stats b { color: #22231e; font-weight: 700; }
+  .list-card { margin: 11px 16px 0; border-radius: 24px; background: var(--white); border: 1px solid rgba(16,17,19,.055); overflow: hidden; }
+  .tr-row { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid rgba(16,17,19,.055); }
+  .tr-row:last-child { border-bottom: 0; }
+  .ft { width: 39px; height: 39px; border-radius: 11px; overflow: hidden; flex: 0 0 39px; position: relative; background: #ccc5b6; }
+  .ft svg { width: 100%; height: 100%; display: block; }
+  .ft.video::after { content: "▶"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; background: rgba(0,0,0,.22); }
+  .tr-info { flex: 1; min-width: 0; line-height: 1.35; }
+  .tr-info b { display: block; font-size: 11px; font-family: var(--mono); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tr-info span { font-size: 9px; color: #8a877c; }
+  .tr-state { font-size: 9px; color: #7c796e; display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .tr-state.ok { color: #4a762e; }
+  .tr-state.active { color: #20221a; font-weight: 700; }
+  .spin { width: 15px; height: 15px; border-radius: 50%; border: 2px solid #e6e1d5; border-top-color: #76921f; }
+  .tr-more { padding: 11px 15px; font-size: 10px; color: #88857b; background: rgba(239,235,224,.5); }
+  .tr-note { margin: 15px 24px 0; display: flex; gap: 8px; align-items: flex-start; font-size: 10px; line-height: 1.5; color: #77746a; }
+  .tr-note svg { flex: 0 0 auto; margin-top: 1px; }
+  .tr-bottom { position: absolute; left: 16px; right: 16px; bottom: 20px; display: flex; gap: 9px; }
+  .tr-bottom .btn { width: 100%; height: 50px; border-radius: 16px; font-size: 14px; }
+
+  /* transfer paused */
+  #paused .screen { background: #f1ede3; }
+  .alert { margin: 14px 16px 0; border-radius: 20px; padding: 13px 14px; display: flex; gap: 10px; align-items: flex-start; background: #fff2da; border: 1px solid #f2dcae; }
+  .alert .ai { width: 28px; height: 28px; border-radius: 9px; background: #ffd98c; display: flex; align-items: center; justify-content: center; flex: 0 0 28px; }
+  .alert b { display: block; font-size: 12px; margin-bottom: 2px; }
+  .alert span { font-size: 10px; line-height: 1.5; color: #73684f; }
+  .paused .tr-percent { color: #6e685a; }
+  .paused .bar i { width: 34%; background: #d8d1c1; }
+  .tr-row.waiting { opacity: .46; }
+  .tr-state.paused { color: #9a7d42; }
+
+  /* ---------- 06 inbox ---------- */
+  #inbox .screen { background: var(--paper); }
+  .inbox-head { padding: 8px 20px 0; display: flex; align-items: flex-end; justify-content: space-between; }
+  .inbox-head .eyebrow { margin-bottom: 2px; }
+  .inbox-head h1 { margin: 0; font-size: 32px; line-height: 1.05; letter-spacing: -.045em; }
+  .inbox-head .action { font-size: 12px; font-weight: 700; color: #65635b; padding-bottom: 3px; }
+  .saved-banner { margin: 15px 16px 0; border-radius: 22px; background: #e9efce; border: 1px solid #d9e1b8; padding: 13px 14px; display: flex; gap: 10px; align-items: center; }
+  .saved-ic { width: 33px; height: 33px; border-radius: 50%; background: var(--ink); color: var(--lime); display: flex; align-items: center; justify-content: center; flex: 0 0 33px; }
+  .saved-banner b { display: block; font-size: 12px; letter-spacing: -.01em; margin-bottom: 2px; }
+  .saved-banner span { display: block; font-size: 10px; color: #68704c; line-height: 1.45; }
+  .inbox-chips { padding: 14px 16px 0; display: flex; gap: 6px; }
+  .inbox-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; padding: 12px 16px 0; }
+  .in-card { border-radius: 20px; background: var(--white); border: 1px solid rgba(16,17,19,.06); overflow: hidden; position: relative; }
+  .in-photo { height: 155px; position: relative; background: #b6ad9c; }
+  .in-photo svg { width: 100%; height: 100%; display: block; }
+  .in-photo .check { position: absolute; right: 8px; top: 8px; width: 23px; height: 23px; border-radius: 50%; border: 1.5px solid #fff; background: rgba(10,11,10,.26); display: flex; align-items: center; justify-content: center; z-index: 2; }
+  .in-card.sel { box-shadow: 0 0 0 2px var(--ink); }
+  .in-card.sel .check { background: var(--lime); border-color: var(--lime); }
+  .in-photo .badge { position: absolute; left: 8px; bottom: 8px; padding: 4px 7px; border-radius: 7px; background: rgba(10,11,10,.66); color: #fff; font-size: 8px; font-weight: 700; letter-spacing: .04em; backdrop-filter: blur(5px); }
+  .in-meta { padding: 9px 10px 11px; display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
+  .in-meta b { display: block; font-size: 10px; font-family: var(--mono); letter-spacing: -.03em; margin-bottom: 2px; }
+  .in-meta span { font-size: 9px; color: #8a877d; }
+  .in-saved { font-size: 8px; color: #5c772e; display: flex; align-items: center; gap: 3px; margin-top: 5px; font-weight: 700; }
+  .inbox-note { padding: 12px 20px 0; font-size: 10px; color: #8b887e; line-height: 1.5; }
+  .inbox-bottom { position: absolute; left: 12px; right: 12px; bottom: 15px; height: 72px; border-radius: 23px; background: #111310; color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 9px 0 19px; box-shadow: 0 16px 32px rgba(16,17,10,.23); z-index: 10; }
+  .inbox-bottom .selinfo b { font-size: 13px; display: block; }
+  .inbox-bottom .selinfo span { font-size: 10px; color: rgba(255,255,255,.46); }
+  .inbox-bottom .btn { height: 54px; border-radius: 17px; padding: 0 21px; font-size: 13px; }
+
+  /* captions for sheet */
+  .cap { width: 438px; padding: 0 24px 28px; margin-top: -10px; color: #5e5c54; font-size: 12px; line-height: 1.5; background: #f5f2ea; }
+  .cap b { color: #161713; }
+</style>
+</head>
+<body>
+
+<!-- ================= 01 ONBOARDING ================= -->
+<div class="frame">
+  <div class="phone" id="onboarding">
+    <div class="screen">
+      <div class="status">
+        <span>9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/><rect x="8.6" y="3" width="3" height="9" rx="1"/><rect x="13" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.4 4.4a8.7 8.7 0 0 1 12.2 0"/><path d="M3.7 6.9a5.4 5.4 0 0 1 7.6 0"/><path d="M6 9.2a2.3 2.3 0 0 1 3 0"/></svg>
+          <svg width="23" height="12" viewBox="0 0 23 12" fill="none"><rect x=".6" y=".6" width="19.5" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M21.5 4.3v3.4c1.5-.5 1.5-2.9 0-3.4Z" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div class="ob-top">
+        <div class="brand"><span class="brand-mark"></span>NikonLink</div>
+        <div class="ob-step mono">连接向导 · 1 / 3</div>
+      </div>
+      <div class="ob-copy">
+        <h1>把 Z 30<br>连到手机上</h1>
+        <p>不用注册，也不用数据线。连接只发生在你的手机和相机之间。</p>
+      </div>
+      <div class="ob-visual">
+        <div class="ob-orbit"></div>
+        <div class="ob-camera"><div class="ob-lens"></div></div>
+        <div class="ob-phone"><div class="ob-phone-screen"></div></div>
+        <div class="ob-wifi">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="#151a08" stroke-width="2.2" stroke-linecap="round"><path d="M3.5 9.5a12.3 12.3 0 0 1 17 0"/><path d="M6.8 13a7.6 7.6 0 0 1 10.4 0"/><path d="M10 16.4a3 3 0 0 1 4 0"/><circle cx="12" cy="19.2" r="1" fill="#151a08" stroke="none"/></svg>
+        </div>
+      </div>
+      <div class="ob-sheet">
+        <h2>按相机屏幕操作</h2>
+        <div class="ob-steps">
+          <div class="ob-row"><span class="ob-num">1</span><p><b>打开相机 Wi-Fi 连接</b><br>设定菜单 → 连接至智能设备 → Wi-Fi 连接 → 建立 Wi-Fi 连接</p></div>
+          <div class="ob-row"><span class="ob-num">2</span><p><b>用手机连接相机热点</b><br>选择相机显示的 SSID，输入相机屏幕上的密码</p></div>
+          <div class="ob-row"><span class="ob-num">3</span><p><b>回到这里，点“开始查找”</b><br>我们会自动识别 Z 30，无需输入 IP 地址</p></div>
+        </div>
+        <div class="ob-note">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#737468" stroke-width="1.8"><path d="M12 3 4.5 6v5.6c0 4.5 3 7.6 7.5 9.4 4.5-1.8 7.5-4.9 7.5-9.4V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
+          不需要账号；照片不会上传到任何云端。
+        </div>
+        <button class="btn lime">开始查找 Z 30
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+        <div class="ob-link">没有看到相机 Wi-Fi？查看连接帮助</div>
+      </div>
+    </div>
+  </div>
+  <div class="cap"><b>01 / 连接引导</b>　把相机菜单路径、手机连热点、返回检测串成一个任务；明确“无账号、无云端”，并把“无互联网”提前说清楚。</div>
+</div>
+
+<!-- ================= 02 HOME ================= -->
+<div class="frame">
+  <div class="phone" id="home">
+    <div class="screen">
+      <div class="status">
+        <span>9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/><rect x="8.6" y="3" width="3" height="9" rx="1"/><rect x="13" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.4 4.4a8.7 8.7 0 0 1 12.2 0"/><path d="M3.7 6.9a5.4 5.4 0 0 1 7.6 0"/><path d="M6 9.2a2.3 2.3 0 0 1 3 0"/></svg>
+          <svg width="23" height="12" viewBox="0 0 23 12" fill="none"><rect x=".6" y=".6" width="19.5" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M21.5 4.3v3.4c1.5-.5 1.5-2.9 0-3.4Z" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div class="home-content">
+        <div class="home-head">
+          <div><div class="eyebrow">NikonLink</div><h1>相机</h1></div>
+          <div class="icon-btn" aria-label="设置">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+          </div>
+        </div>
+        <div class="home-body">
+          <div class="device-card">
+            <div class="top">
+              <span class="pill lime"><span class="dot"></span>已连接</span>
+              <span class="ghost-pill">相机 Wi-Fi 直连
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+              </span>
+            </div>
+            <div class="device-name">Z 30</div>
+            <div class="device-sub">固件 C 1.20 · 已为此相机保存连接</div>
+            <div class="device-stats">
+              <span class="device-stat">
+                <svg width="21" height="11" viewBox="0 0 24 12" fill="none"><rect x=".6" y=".6" width="20" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M22 4.2v3.6c1.5-.5 1.5-3.1 0-3.6Z" fill="currentColor" opacity=".5"/></svg>
+                78%
+              </span>
+              <span class="device-stat">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9 17h6"/></svg>
+                SD 卡正常
+              </span>
+            </div>
+            <div class="lens-deco"></div>
+          </div>
+
+          <div class="new-card">
+            <div class="kicker"><span class="spark"></span>新片到了</div>
+            <div class="new-row">
+              <div>
+                <h3>23 项新内容</h3>
+                <div class="meta">12 JPEG · 8 RAW · 3 段视频<br>视频与 RAW 默认不勾选，由你确认</div>
+              </div>
+            </div>
+            <div class="cta">
+              <button class="btn lime">收新片
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M12 4v12m0 0 5-5m-5 5-5-5M5 20h14"/></svg>
+              </button>
+              <span class="text-link">浏览相机 →</span>
+            </div>
+          </div>
+
+          <div class="quick-tiles">
+            <div class="qtile dark">
+              <span class="arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+              <div class="qt-icon">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="3"/><path d="m18 6 2-2M6 18l-2 2M18 18l2 2M6 6 4 4"/></svg>
+              </div>
+              <div><h4>遥控拍摄</h4><p>实时取景 · 拍照 · 录像</p></div>
+            </div>
+            <div class="qtile light">
+              <span class="arrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
+              <div class="qt-icon">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="4" width="17" height="16" rx="3"/><path d="M3.5 9.5h17M9.2 9.5V20M15 9.5V20"/></svg>
+              </div>
+              <div><h4>浏览相机</h4><p>按日期选片 · 原片下载</p></div>
+            </div>
+          </div>
+          <div class="recent-line"><span>上次接收　今天 18:42 · 18 项</span><span>查看记录 →</span></div>
+        </div>
+      </div>
+      <div class="tabbar">
+        <div class="tab active">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.8" y="6.2" width="18.4" height="13.5" rx="3.4"/><circle cx="12" cy="13" r="4.1"/><path d="M8 6.2 9.4 3.8h5.2L16 6.2"/></svg>
+          相机
+        </div>
+        <div class="tab">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8.5 12 4l8 4.5v7L12 20l-8-4.5v-7Z"/><path d="m4.3 8.7 7.7 4.4 7.7-4.4M12 13.1V20"/></svg>
+          收件箱
+          <span class="badge">3</span>
+        </div>
+        <div class="tab">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M4 12h4M12 12h8"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+          设置
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="cap"><b>02 / 相机首页（已连接）</b>　连接状态永远是第一信息；一张卡告诉用户“有什么新内容”，两个主动作是“收新片”和“遥控拍摄”。</div>
+</div>
+
+<!-- ================= 03 REMOTE ================= -->
+<div class="frame">
+  <div class="phone" id="remote">
+    <div class="screen">
+      <div class="status light">
+        <span>9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/><rect x="8.6" y="3" width="3" height="9" rx="1"/><rect x="13" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.4 4.4a8.7 8.7 0 0 1 12.2 0"/><path d="M3.7 6.9a5.4 5.4 0 0 1 7.6 0"/><path d="M6 9.2a2.3 2.3 0 0 1 3 0"/></svg>
+          <svg width="23" height="12" viewBox="0 0 23 12" fill="none"><rect x=".6" y=".6" width="19.5" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M21.5 4.3v3.4c1.5-.5 1.5-2.9 0-3.4Z" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div class="rm-top">
+        <div class="icon-btn dark" aria-label="返回">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg>
+        </div>
+        <div class="rm-title"><b>Z 30</b><span>遥控拍摄</span></div>
+        <span class="pill dark"><span class="dot" style="color:#ddfb67"></span>已连接</span>
+      </div>
+      <div class="viewfinder">
+        <svg class="scene" viewBox="0 0 362 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6c27d"/><stop offset=".47" stop-color="#d98772"/><stop offset=".75" stop-color="#6e6d83"/><stop offset="1" stop-color="#334a52"/></linearGradient>
+            <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#455d62"/><stop offset="1" stop-color="#111e24"/></linearGradient>
+            <linearGradient id="hill1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a7b65"/><stop offset="1" stop-color="#3d4e42"/></linearGradient>
+            <linearGradient id="hill2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#37483e"/><stop offset="1" stop-color="#15251f"/></linearGradient>
+          </defs>
+          <rect width="362" height="260" fill="url(#sky)"/>
+          <circle cx="272" cy="103" r="29" fill="#ffe5a4" opacity=".88"/>
+          <circle cx="272" cy="103" r="47" fill="#ffe5a4" opacity=".16"/>
+          <path d="M0 147 C38 123 58 110 89 122 C118 133 134 152 171 147 C219 140 244 117 279 125 C309 131 332 148 362 150 L362 260 L0 260Z" fill="url(#hill1)"/>
+          <path d="M0 173 C42 158 78 157 107 170 C141 186 157 180 197 162 C240 143 272 150 304 165 C329 176 347 177 362 172 L362 260 L0 260Z" fill="url(#hill2)"/>
+          <path d="M0 186 C82 175 154 191 219 186 C281 181 324 183 362 188 L362 260 L0 260Z" fill="url(#lake)"/>
+          <path d="M0 192 C85 184 161 199 227 194 C288 189 329 190 362 195" fill="none" stroke="#e4bd88" stroke-opacity=".42" stroke-width="1.2"/>
+          <g opacity=".83">
+            <path d="M178 153 191 149 186 167 196 164 180 190 183 172 173 175Z" fill="#15201c"/>
+            <circle cx="181" cy="146" r="5.2" fill="#15201c"/>
+            <path d="M181 161 182 178" stroke="#15201c" stroke-width="2.5"/>
+          </g>
+          <g opacity=".4" stroke="#eec78f" stroke-width="1.1">
+            <path d="M235 215h38M247 224h52M218 234h45M275 244h42M222 250h30"/>
+          </g>
+          <rect x="0" y="191" width="362" height="69" fill="#0a1216" opacity=".18"/>
+        </svg>
+        <div class="vf-shade"></div>
+        <div class="vf-top">
+          <span class="pill glass">M · 手动</span>
+          <span class="pill glass"><span class="dot" style="height:7px;width:7px;background:#8be8ae"></span>78%　·　可拍 186</span>
+        </div>
+        <div class="af-box"><i></i><i></i><i></i><i></i><span>AF</span></div>
+        <div class="vf-bottom"><span>3:2 · 20.7 MP</span><span>轻触画面选择对焦</span></div>
+      </div>
+      <div class="rm-hint">实时取景仅在手机本地显示</div>
+      <div class="seg-wrap"><div class="seg"><span class="on">照片</span><span>视频</span></div></div>
+      <div class="param-strip">
+        <div class="param"><small>曝光模式</small><b>M</b></div>
+        <div class="param"><small>快门</small><b>1/250</b></div>
+        <div class="param"><small>光圈</small><b>F2.8</b></div>
+        <div class="param"><small>ISO</small><b>400</b></div>
+        <div class="param disabled"><small>补偿 · 锁定</small><b>—</b></div>
+        <div class="param"><small>白平衡</small><b>自动</b></div>
+      </div>
+      <div class="rm-controls">
+        <div class="round-ctl"><div class="af-btn">AF</div><span>对焦</span></div>
+        <div class="round-ctl"><div class="shutter"><i></i></div><span>拍照</span></div>
+        <div class="round-ctl"><div class="last-thumb"></div><span>最近拍摄</span></div>
+      </div>
+      <div class="rm-foot">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 4.5 6v5.6c0 4.5 3 7.6 7.5 9.4 4.5-1.8 7.5-4.9 7.5-9.4V6L12 3Z"/></svg>
+        保持相机开机 · 取景期间屏幕常亮 <b>已开启</b>
+      </div>
+    </div>
+  </div>
+  <div class="cap"><b>03 / 遥控拍摄（照片）</b>　画面优先，参数只呈现真实可调项；M 模式下保留快门/光圈/ISO/补偿。录像时此区切换为录制计时与停止键。</div>
+</div>
+
+<!-- ================= 04 CAMERA GALLERY ================= -->
+<div class="frame">
+  <div class="phone" id="gallery">
+    <div class="screen">
+      <div class="status">
+        <span>9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/><rect x="8.6" y="3" width="3" height="9" rx="1"/><rect x="13" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.4 4.4a8.7 8.7 0 0 1 12.2 0"/><path d="M3.7 6.9a5.4 5.4 0 0 1 7.6 0"/><path d="M6 9.2a2.3 2.3 0 0 1 3 0"/></svg>
+          <svg width="23" height="12" viewBox="0 0 23 12" fill="none"><rect x=".6" y=".6" width="19.5" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M21.5 4.3v3.4c1.5-.5 1.5-2.9 0-3.4Z" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div class="sub-head">
+        <div class="icon-btn" aria-label="返回" style="width:36px;height:36px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg>
+        </div>
+        <div class="title">相机照片</div>
+        <div class="action">清空</div>
+      </div>
+      <div class="gallery-meta"><span>Z 30 · 186 项</span><span>已选 3 项 · 约 128 MB</span></div>
+      <div class="chips">
+        <div class="chip on">新片 <span class="n">23</span></div>
+        <div class="chip">全部</div>
+        <div class="chip">照片</div>
+        <div class="chip">视频</div>
+        <div class="chip">RAW</div>
+      </div>
+      <div class="date-row"><b>12 月 21 日 · 今天</b><span>新片 14 项</span></div>
+      <div class="grid">
+        <div class="thumb sel">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f2b56f"/><stop offset="1" stop-color="#c66d58"/></linearGradient></defs><rect width="120" height="120" fill="url(#a1)"/><circle cx="88" cy="35" r="15" fill="#ffe4a3" opacity=".8"/><path d="M0 82C23 68 42 78 61 68S97 66 120 75V120H0Z" fill="#4f5147"/><path d="M0 97c28-10 49-2 68-5s32-1 52 3v25H0Z" fill="#1e2d27"/></svg>
+          <div class="check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#192008" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></div>
+          <div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#d8d1ba"/><stop offset="1" stop-color="#6d7d6c"/></linearGradient></defs><rect width="120" height="120" fill="#d9d2be"/><circle cx="38" cy="46" r="19" fill="#ce9d72"/><path d="M18 60c7-17 33-18 42 0l11 60H11Z" fill="#334131"/><path d="M74 120c4-37 16-55 30-58 11-2 19 10 18 26v32Z" fill="#b8b198" opacity=".8"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb sel">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a3" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2a3d45"/><stop offset="1" stop-color="#a8a06b"/></linearGradient></defs><rect width="120" height="120" fill="url(#a3)"/><path d="M0 74 30 38l18 19 22-31 50 55v39H0Z" fill="#1a2e2c"/><path d="M0 88c30-13 53-4 72-8s31-2 48 4v36H0Z" fill="#312e25"/><circle cx="30" cy="36" r="4" fill="#f8dd91"/></svg>
+          <div class="check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#192008" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></div><div class="tag grp">JPEG + RAW</div>
+        </div>
+        <div class="thumb sel">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ceb99c"/><stop offset="1" stop-color="#493d38"/></linearGradient></defs><rect width="120" height="120" fill="url(#a4)"/><rect x="14" y="56" width="78" height="42" rx="10" fill="#d6cfbf"/><rect x="28" y="42" width="50" height="20" rx="4" fill="#a9a59a"/><path d="M52 58h10v7h14v9H52Z" fill="#463b32"/><circle cx="92" cy="50" r="15" fill="#e6dfce"/><rect x="56" y="22" width="20" height="15" rx="4" fill="#f9f4e7" opacity=".85"/></svg>
+          <div class="check"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#192008" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></div>
+          <div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a5" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a8c5b1"/><stop offset="1" stop-color="#2b4a42"/></linearGradient></defs><rect width="120" height="120" fill="#c4d6c3"/><path d="M0 68c27-19 51-11 67-4s37 8 53 0v56H0Z" fill="#668576"/><path d="M0 92c27-9 45 0 68-3s32 2 52 9v22H0Z" fill="#24443b"/><circle cx="88" cy="30" r="11" fill="#f6ebc4" opacity=".76"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a6" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#59606e"/><stop offset="1" stop-color="#15171d"/></linearGradient></defs><rect width="140" height="120" fill="url(#a6)"/><circle cx="86" cy="52" r="23" fill="#cf9b5c" opacity=".66"/><path d="M0 104 26 68l17 15 23-25 21 24 21-18 22 25v31H0Z" fill="#161b20"/><rect x="8" y="84" width="16" height="22" fill="#29323b"/><rect x="30" y="72" width="13" height="34" fill="#222a32"/><rect x="100" y="76" width="15" height="32" fill="#252d34"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a7" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9c8167"/><stop offset="1" stop-color="#3a2f25"/></linearGradient></defs><rect width="120" height="120" fill="#5b4c3e"/><rect x="19" y="38" width="80" height="54" rx="12" fill="#e2d8c4"/><path d="M31 38c3-12 16-17 27-12 7 3 13 8 20 12Z" fill="#ebe3d3"/><circle cx="46" cy="58" r="11" fill="#b89a71"/><circle cx="75" cy="58" r="11" fill="#b89a71"/><path d="M48 72c7 7 19 7 27 0" stroke="#473b2d" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a8" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d6d7cc"/><stop offset="1" stop-color="#6f7894"/></linearGradient></defs><rect width="120" height="120" fill="#b9c0c4"/><path d="M0 82c34-22 64-17 86-3s22 10 34 9v32H0Z" fill="#7a8e9c"/><path d="M0 98c30-9 54 3 78 0s29-2 42 3v19H0Z" fill="#3e555f"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a9" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c6d6d7"/><stop offset="1" stop-color="#8da1a4"/></linearGradient></defs><rect width="120" height="120" fill="url(#a9)"/><path d="M0 79 25 52l20 14 26-28 49 43v39H0Z" fill="#5e7678"/><path d="M0 94c27-9 49-2 71-3s34 2 49 7v22H0Z" fill="#2e4c4e"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a10" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#343d3a"/><stop offset="1" stop-color="#82755c"/></linearGradient></defs><rect width="120" height="120" fill="#2e3834"/><path d="M0 87c26-14 45-9 64-4s36 4 56-2v39H0Z" fill="#645d4d"/><circle cx="88" cy="33" r="13" fill="#f4d59e"/><path d="M28 78 51 31l13 36 9-16 18 27Z" fill="#121b1a"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a11" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#eec894"/><stop offset="1" stop-color="#986b5f"/></linearGradient></defs><rect width="120" height="120" fill="url(#a11)"/><circle cx="45" cy="47" r="20" fill="#d89a7e"/><path d="M15 120c1-32 14-56 35-59 20-3 35 14 40 34 4 14 5 22 4 25Z" fill="#2a3b3a"/><path d="M75 78c15-10 28-6 39 5l6 37H69Z" fill="#526461" opacity=".86"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+        <div class="thumb">
+          <svg class="scene" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="a12" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd59b"/><stop offset="1" stop-color="#c17a54"/></linearGradient></defs><rect width="120" height="120" fill="#c39570"/><circle cx="69" cy="54" r="27" fill="#eed7b4"/><circle cx="69" cy="54" r="18" fill="#9b6f4b"/><path d="M20 72h53v34H20Z" fill="#e9ddc7"/><path d="M35 88h24" stroke="#b2a185" stroke-width="4" stroke-linecap="round"/></svg>
+          <div class="check"></div><div class="tag">JPEG</div>
+        </div>
+      </div>
+      <div class="grid-fade"></div>
+      <div class="gallery-bottom">
+        <div class="selinfo"><b>已选 3 项</b><span>2 张 JPEG · 1 组 JPEG + RAW · 128 MB</span></div>
+        <button class="btn lime">接收 3 项
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="cap"><b>04 / 相机照片选择</b>　默认停在“新片”，按日期浏览；RAW+JPEG 成组展示、成组传输；底部吸底栏始终显示已选数量、估算体积和唯一下一步。</div>
+</div>
+
+<!-- ================= 05 TRANSFER ================= -->
+<div class="frame">
+  <div class="phone" id="transfer">
+    <div class="screen">
+      <div class="status">
+        <span>9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/><rect x="8.6" y="3" width="3" height="9" rx="1"/><rect x="13" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.4 4.4a8.7 8.7 0 0 1 12.2 0"/><path d="M3.7 6.9a5.4 5.4 0 0 1 7.6 0"/><path d="M6 9.2a2.3 2.3 0 0 1 3 0"/></svg>
+          <svg width="23" height="12" viewBox="0 0 23 12" fill="none"><rect x=".6" y=".6" width="19.5" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M21.5 4.3v3.4c1.5-.5 1.5-2.9 0-3.4Z" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div class="tr-top">
+        <div class="icon-btn" aria-label="返回" style="width:36px;height:36px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg>
+        </div>
+        <span class="eyebrow" style="letter-spacing:.1em">传输</span>
+        <div class="action" style="font-size:11px;font-weight:700;color:#6c6a61">取消</div>
+      </div>
+      <div class="tr-heading">
+        <div class="eyebrow">正在接收 · 请保持相机开机</div>
+        <h1>原片，正在回来</h1>
+        <p>8 项中的第 4 项。中途断开也不会从头再来。</p>
+      </div>
+      <div class="tr-card">
+        <div class="tr-progress-top">
+          <div class="tr-percent">38<small>%</small></div>
+          <div class="tr-eta"><b>约 24 秒</b>剩余<br>连接稳定</div>
+        </div>
+        <div class="bar"><i></i></div>
+        <div class="tr-stats"><span><b>78 MB</b> / 206 MB</span><span><b>3</b> 项已保存</span></div>
+      </div>
+      <div class="list-card">
+        <div class="tr-row">
+          <div class="ft"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#dca56d"/><circle cx="29" cy="12" r="5" fill="#ffe4a3"/><path d="M0 31c9-6 17-3 24-6s11-3 16 0v15H0Z" fill="#31473a"/></svg></div>
+          <div class="tr-info"><b>DSC_4821.JPG</b><span>10.8 MB · JPEG</span></div>
+          <div class="tr-state ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 4.5 4.5L19 7"/></svg>已保存</div>
+        </div>
+        <div class="tr-row">
+          <div class="ft"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#7d8e8d"/><path d="M0 27 12 13l8 10 8-14 12 19v12H0Z" fill="#233b3b"/></svg></div>
+          <div class="tr-info"><b>DSC_4819.NEF</b><span>24.6 MB · RAW</span></div>
+          <div class="tr-state ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 4.5 4.5L19 7"/></svg>已保存</div>
+        </div>
+        <div class="tr-row">
+          <div class="ft"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#6d786b"/><path d="M0 27 13 9l10 12 7-8 10 13v14H0Z" fill="#26352b"/><circle cx="30" cy="10" r="4" fill="#f5d59d"/></svg></div>
+          <div class="tr-info"><b>DSC_4818.NEF</b><span>34.6 MB · RAW</span></div>
+          <div class="tr-state ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 4.5 4.5L19 7"/></svg>已保存</div>
+        </div>
+        <div class="tr-row">
+          <div class="ft"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#b99a7a"/><circle cx="18" cy="18" r="8" fill="#dfb48e"/><path d="M5 40c2-11 7-16 15-16s13 6 15 16Z" fill="#3c4b42"/></svg></div>
+          <div class="tr-info"><b>DSC_4823.JPG</b><span>11.2 MB · JPEG · 正在接收</span></div>
+          <div class="tr-state active"><span class="spin"></span>68%</div>
+        </div>
+        <div class="tr-row">
+          <div class="ft video"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#273b42"/><circle cx="29" cy="11" r="5" fill="#f9d18c"/><path d="M0 29c10-7 18-4 25-5s10-1 15 2v14H0Z" fill="#101c20"/></svg></div>
+          <div class="tr-info"><b>DSC_4824.MOV</b><span>342 MB · 4K 30p · 00:42</span></div>
+          <div class="tr-state">等待中</div>
+        </div>
+        <div class="tr-more">还有 3 项等待 · 视频与 RAW 不会在后台偷偷开始</div>
+      </div>
+      <div class="tr-note">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#737064" stroke-width="1.8"><path d="M12 3 4.5 6v5.6c0 4.5 3 7.6 7.5 9.4 4.5-1.8 7.5-4.9 7.5-9.4V6L12 3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/></svg>
+        每项传输完成后都会校验字节数并写入系统相册；未完成文件不会出现在相册里。
+      </div>
+      <div class="tr-bottom">
+        <button class="btn ghost" style="background:rgba(255,255,255,.55)">暂停传输</button>
+      </div>
+    </div>
+  </div>
+  <div class="cap"><b>05 / 传输进行中</b>　用“第几项 + 已保存 + 剩余”替代虚假的精确秒数；暂停、取消清楚可见；页脚说明校验与原子落盘，建立信任。</div>
+</div>
+
+<!-- ================= 05b PAUSED ================= -->
+<div class="frame">
+  <div class="phone" id="paused">
+    <div class="screen paused">
+      <div class="status">
+        <span>9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/><rect x="8.6" y="3" width="3" height="9" rx="1"/><rect x="13" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.4 4.4a8.7 8.7 0 0 1 12.2 0"/><path d="M3.7 6.9a5.4 5.4 0 0 1 7.6 0"/><path d="M6 9.2a2.3 2.3 0 0 1 3 0"/></svg>
+          <svg width="23" height="12" viewBox="0 0 23 12" fill="none"><rect x=".6" y=".6" width="19.5" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M21.5 4.3v3.4c1.5-.5 1.5-2.9 0-3.4Z" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div class="tr-top">
+        <div class="icon-btn" aria-label="返回" style="width:36px;height:36px">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m14 6-6 6 6 6"/></svg>
+        </div>
+        <span class="eyebrow" style="letter-spacing:.1em">传输</span>
+        <div class="action" style="font-size:11px;font-weight:700;color:#6c6a61">取消</div>
+      </div>
+      <div class="tr-heading">
+        <div class="eyebrow">已暂停 · 进度已保留</div>
+        <h1>连接断了一下，<br>不用重来。</h1>
+        <p>3 项原片已经安全保存。重新连上 Z 30 后，从这里继续。</p>
+      </div>
+      <div class="alert">
+        <div class="ai">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5e4b22" stroke-width="2" stroke-linecap="round"><path d="M12 8v5M12 17h.01"/><path d="M10.3 3.8 2.4 17.5A2 2 0 0 0 4.2 20.5h15.6a2 2 0 0 0 1.8-3L13.7 3.8a2 2 0 0 0-3.4 0Z"/></svg>
+        </div>
+        <div><b>相机连接已断开</b><span>可能是相机休眠、Wi-Fi 切换或距离过远。检查相机仍开机，并确认手机仍连着 Z 30 的 Wi-Fi。</span></div>
+      </div>
+      <div class="tr-card">
+        <div class="tr-progress-top">
+          <div class="tr-percent">34<small>%</small></div>
+          <div class="tr-eta"><b>已保存 3 / 8</b>本地副本安全<br>校验已通过</div>
+        </div>
+        <div class="bar"><i></i></div>
+        <div class="tr-stats"><span><b>70 MB</b> 已保存</span><span><b>5</b> 项等待继续</span></div>
+      </div>
+      <div class="list-card">
+        <div class="tr-row">
+          <div class="ft"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#dca56d"/><circle cx="29" cy="12" r="5" fill="#ffe4a3"/><path d="M0 31c9-6 17-3 24-6s11-3 16 0v15H0Z" fill="#31473a"/></svg></div>
+          <div class="tr-info"><b>DSC_4821.JPG</b><span>10.8 MB · JPEG</span></div>
+          <div class="tr-state ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 4.5 4.5L19 7"/></svg>已保存</div>
+        </div>
+        <div class="tr-row">
+          <div class="ft"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#7d8e8d"/><path d="M0 27 12 13l8 10 8-14 12 19v12H0Z" fill="#233b3b"/></svg></div>
+          <div class="tr-info"><b>DSC_4819.NEF</b><span>24.6 MB · RAW</span></div>
+          <div class="tr-state ok"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m5 12 4.5 4.5L19 7"/></svg>已保存</div>
+        </div>
+        <div class="tr-row waiting">
+          <div class="ft"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#b99a7a"/><circle cx="18" cy="18" r="8" fill="#dfb48e"/><path d="M5 40c2-11 7-16 15-16s13 6 15 16Z" fill="#3c4b42"/></svg></div>
+          <div class="tr-info"><b>DSC_4823.JPG</b><span>11.2 MB · 已下载 4.2 MB</span></div>
+          <div class="tr-state paused">已暂停</div>
+        </div>
+        <div class="tr-row waiting">
+          <div class="ft video"><svg viewBox="0 0 40 40" preserveAspectRatio="xMidYMid slice"><rect width="40" height="40" fill="#273b42"/><circle cx="29" cy="11" r="5" fill="#f9d18c"/><path d="M0 29c10-7 18-4 25-5s10-1 15 2v14H0Z" fill="#101c20"/></svg></div>
+          <div class="tr-info"><b>DSC_4824.MOV</b><span>342 MB · 4K 30p · 00:42</span></div>
+          <div class="tr-state">等待中</div>
+        </div>
+      </div>
+      <div class="tr-bottom">
+        <button class="btn ghost" style="background:rgba(255,255,255,.55);flex:0 0 112px">稍后继续</button>
+        <button class="btn dark">重新连接 Z 30</button>
+      </div>
+    </div>
+  </div>
+  <div class="cap"><b>05b / 连接中断</b>　“进度已保留”是本产品的核心承诺；已保存项可验证、未完成项不留下坏文件；恢复动作只有一个主按钮。</div>
+</div>
+
+<!-- ================= 06 INBOX ================= -->
+<div class="frame">
+  <div class="phone" id="inbox">
+    <div class="screen">
+      <div class="status">
+        <span>9:41</span>
+        <span class="icons">
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.3" y="5.5" width="3" height="6.5" rx="1"/><rect x="8.6" y="3" width="3" height="9" rx="1"/><rect x="13" y="0" width="3" height="12" rx="1" opacity=".4"/></svg>
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.4 4.4a8.7 8.7 0 0 1 12.2 0"/><path d="M3.7 6.9a5.4 5.4 0 0 1 7.6 0"/><path d="M6 9.2a2.3 2.3 0 0 1 3 0"/></svg>
+          <svg width="23" height="12" viewBox="0 0 23 12" fill="none"><rect x=".6" y=".6" width="19.5" height="10.8" rx="3.2" stroke="currentColor" stroke-opacity=".5"/><rect x="2.2" y="2.2" width="14" height="7.6" rx="1.9" fill="currentColor"/><path d="M21.5 4.3v3.4c1.5-.5 1.5-2.9 0-3.4Z" fill="currentColor" opacity=".5"/></svg>
+        </span>
+      </div>
+      <div class="inbox-head">
+        <div><div class="eyebrow">最近接收</div><h1>收件箱</h1></div>
+        <div class="action">管理</div>
+      </div>
+      <div class="saved-banner">
+        <div class="saved-ic">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+        </div>
+        <div><b>本次 8 项已保存到系统相册</b><span>相册「NikonLink」· 本地副本保留 7 天<br>之后可随时清理，不会影响系统相册里的原片。</span></div>
+      </div>
+      <div class="inbox-chips">
+        <div class="chip on">本次拍摄 <span class="n">8</span></div>
+        <div class="chip">全部</div>
+        <div class="chip">照片</div>
+        <div class="chip">视频</div>
+      </div>
+      <div class="inbox-grid">
+        <div class="in-card sel">
+          <div class="in-photo">
+            <svg viewBox="0 0 170 155" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="i1" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f2b56f"/><stop offset="1" stop-color="#5f5a60"/></linearGradient></defs><rect width="170" height="155" fill="url(#i1)"/><circle cx="125" cy="47" r="22" fill="#ffe5a4" opacity=".86"/><path d="M0 106c31-25 59-12 82-21s52-9 88 5v65H0Z" fill="#535b4f"/><path d="M0 129c37-13 64-6 95-8s48 1 75 7v27H0Z" fill="#1d2d28"/></svg>
+            <div class="check"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#192008" stroke-width="3.4" stroke-linecap="round"><path d="m5 12 4.5 4.5L19 7"/></svg></div>
+            <div class="badge">JPEG</div>
+          </div>
+          <div class="in-meta"><div><b>DSC_4823.JPG</b><span>11.2 MB · 5568×3712</span><div class="in-saved">● 已保存到相册</div></div></div>
+        </div>
+        <div class="in-card">
+          <div class="in-photo">
+            <svg viewBox="0 0 170 155" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="i2" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#c8d2c6"/><stop offset="1" stop-color="#405b52"/></linearGradient></defs><rect width="170" height="155" fill="#d0d6c7"/><circle cx="45" cy="54" r="23" fill="#c99275"/><path d="M13 83c8-29 40-33 62-12 15 14 19 37 21 84H7Z" fill="#33483d"/><path d="M102 155c2-37 17-63 38-63 17 0 27 19 27 44v19Z" fill="#60776d"/></svg>
+            <div class="check"></div>
+            <div class="badge">JPEG</div>
+          </div>
+          <div class="in-meta"><div><b>DSC_4821.JPG</b><span>10.8 MB · 5568×3712</span><div class="in-saved">● 已保存到相册</div></div></div>
+        </div>
+        <div class="in-card">
+          <div class="in-photo">
+            <svg viewBox="0 0 170 155" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="i3" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#554a45"/><stop offset="1" stop-color="#1d1614"/></linearGradient></defs><rect width="170" height="155" fill="url(#i3)"/><circle cx="125" cy="35" r="21" fill="#e9c58e" opacity=".7"/><path d="M36 155V62c0-19 14-33 35-33 19 0 34 14 34 34v92Z" fill="#151f1e"/><path d="M107 155c3-34 14-50 31-50 11 0 20 8 24 22v28Z" fill="#584c40"/></svg>
+            <div class="check"></div>
+            <div class="badge">NEF · RAW</div>
+          </div>
+          <div class="in-meta"><div><b>DSC_4819.NEF</b><span>24.6 MB · 5568×3712</span><div class="in-saved">● 已保存到相册</div></div></div>
+        </div>
+        <div class="in-card">
+          <div class="in-photo">
+            <svg viewBox="0 0 170 155" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="i4" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#334950"/><stop offset="1" stop-color="#0d171b"/></linearGradient></defs><rect width="170" height="155" fill="url(#i4)"/><circle cx="132" cy="43" r="20" fill="#f2d39c"/><path d="M0 108c25-24 48-23 73-11 22 11 34 20 48 8 15-11 30-9 49 2v48H0Z" fill="#17282d"/><path d="M0 136c37-7 73-2 101-4s47 1 69 5v18H0Z" fill="#081013"/><rect x="22" y="43" width="10" height="44" fill="#0f1d20" opacity=".8"/></svg>
+            <div class="check"></div>
+            <div class="badge">MOV · 00:42</div>
+            <div style="position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:37px;height:37px;border-radius:50%;background:rgba(10,12,12,.45);border:1px solid rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px">▶</div>
+          </div>
+          <div class="in-meta"><div><b>DSC_4824.MOV</b><span>342 MB · 4K 30p</span><div class="in-saved">● 已保存到相册</div></div></div>
+        </div>
+      </div>
+      <div class="inbox-note">本地副本 812 MB · 已保存的项目将在 7 天后自动清理，系统相册不受影响。</div>
+      <div class="inbox-bottom">
+        <div class="selinfo"><b>已选 1 项</b><span>4 项中的 1 项</span></div>
+        <button class="btn lime">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.4M8.3 13.2l7.4 4.4"/></svg>
+          分享
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="cap"><b>06 / 收件箱与分享</b>　系统相册是持久副本，应用收件箱是短期工作副本；二者关系说清楚，清理副本不会让用户误以为删除原片。</div>
+</div>
+
+</body>
+</html>

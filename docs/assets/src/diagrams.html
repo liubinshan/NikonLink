@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>NikonLink — diagrams</title>
+<style>
+  :root {
+    --ink: #111310;
+    --ink-2: #1b1e1a;
+    --paper: #f5f2ea;
+    --white: #fffdf8;
+    --muted: #6f6d64;
+    --muted-2: #969287;
+    --line: rgba(17, 19, 16, .14);
+    --lime: #ddfb67;
+    --lime-deep: #b6d450;
+    --green: #dfecc7;
+    --amber: #f8e6be;
+    --blue: #dce7f2;
+    --rose: #f5dfd6;
+  }
+  * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+  html, body { margin: 0; padding: 0; background: var(--paper); }
+  body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Noto Sans SC", Arial, sans-serif; color: var(--ink); }
+  .figure { width: 1600px; padding: 48px 52px 46px; background: var(--paper); position: relative; overflow: hidden; }
+  .fig-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 30px; }
+  .fig-head .left { display: flex; align-items: baseline; gap: 16px; }
+  .fig-kicker { font-size: 13px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #77746b; }
+  .fig-title { font-size: 34px; font-weight: 800; letter-spacing: -.035em; margin: 0; }
+  .fig-sub { font-size: 14px; color: #77746b; }
+  .mono { font-family: "SF Mono", "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+  .cap-note { font-size: 13px; color: #78766c; line-height: 1.55; margin-top: 22px; }
+  .cap-note b { color: #282a25; }
+  .tag { display: inline-flex; align-items: center; height: 23px; padding: 0 8px; border-radius: 7px; font-size: 11px; font-weight: 700; background: #e8e4d8; color: #5f5c53; white-space: nowrap; }
+  .tag.lime { background: var(--lime); color: #1b220b; }
+  .tag.dark { background: var(--ink); color: #fff; }
+  .tag.outline { background: transparent; border: 1px solid var(--line); }
+  .tag.green { background: #e2edca; color: #4e6326; }
+  .tag.amber { background: #f8e6be; color: #6c5527; }
+  .tag.blue { background: #dfe9f0; color: #3d586b; }
+  .tag.rose { background: #f5e0d7; color: #7d4938; }
+
+  /* ---------- IA ---------- */
+  #ia { min-height: 0; }
+  .ia-root { display: flex; justify-content: center; margin-bottom: 8px; }
+  .ia-root .node { height: 54px; padding: 0 26px; border-radius: 16px; background: var(--ink); color: #fff; display: flex; align-items: center; gap: 11px; font-size: 17px; font-weight: 800; letter-spacing: -.02em; }
+  .ia-root .node i { width: 9px; height: 9px; border-radius: 50%; background: var(--lime); display: block; }
+  .ia-connector { height: 35px; position: relative; }
+  .ia-connector::before { content: ""; position: absolute; left: 50%; top: 0; width: 1px; height: 16px; background: var(--line); }
+  .ia-connector::after { content: ""; position: absolute; left: 14%; right: 14%; top: 16px; height: 1px; background: var(--line); }
+  .ia-cols { display: grid; grid-template-columns: 1.3fr 1.05fr .9fr; gap: 22px; }
+  .ia-col { position: relative; padding-top: 14px; }
+  .ia-col::before { content: ""; position: absolute; top: 0; left: 50%; width: 1px; height: 14px; background: var(--line); }
+  .ia-col > .col-title { height: 47px; padding: 0 17px; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 12px; }
+  .ia-col.camera > .col-title { background: var(--ink); color: #fff; }
+  .ia-col.inbox > .col-title { background: #e7edcf; }
+  .ia-col.settings > .col-title { background: #e9e4d8; }
+  .col-title span { font-size: 11px; font-weight: 600; opacity: .55; letter-spacing: 0; }
+  .ia-item { background: var(--white); border: 1px solid var(--line); border-radius: 15px; padding: 12px 14px; margin-bottom: 8px; position: relative; }
+  .ia-item .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .ia-item h4 { margin: 0; font-size: 14px; letter-spacing: -.01em; font-weight: 800; }
+  .ia-item p { margin: 3px 0 0; font-size: 11.5px; line-height: 1.45; color: #6f6d64; }
+  .ia-item .sub { margin-top: 7px; display: flex; flex-wrap: wrap; gap: 4px; }
+  .ia-item .sub span { font-size: 10px; color: #5e5b53; background: #eeeadf; padding: 3px 6px; border-radius: 5px; white-space: nowrap; }
+  .ia-item.home { background: #fff; border-color: rgba(17,19,16,.26); }
+  .ia-item.immersive { border-left: 5px solid var(--lime-deep); }
+  .ia-note { margin-top: 12px; font-size: 12px; line-height: 1.55; color: #77746b; display: flex; gap: 8px; align-items: flex-start; }
+  .ia-note .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--lime-deep); flex: 0 0 6px; margin-top: 6px; }
+  .ia-global { margin-top: 22px; border-radius: 16px; background: #ebe7dc; padding: 13px 18px; display: flex; align-items: center; gap: 14px; font-size: 12px; color: #5c5a52; }
+  .ia-global b { font-size: 12px; color: var(--ink); }
+  .ia-global .sep { width: 1px; height: 18px; background: rgba(17,19,16,.14); }
+
+  /* ---------- architecture ---------- */
+  #arch { min-height: 0; }
+  .layer { display: grid; grid-template-columns: 132px 1fr; gap: 16px; align-items: stretch; }
+  .layer + .layer { margin-top: 14px; }
+  .layer-label { border-radius: 14px; padding: 14px 12px; background: #eae6db; display: flex; flex-direction: column; justify-content: center; }
+  .layer-label b { display: block; font-size: 13px; line-height: 1.35; letter-spacing: -.01em; }
+  .layer-label span { display: block; font-size: 10px; line-height: 1.4; color: #7a766c; margin-top: 4px; }
+  .layer-label.l1 { background: #e7edcf; }
+  .layer-label.l2 { background: #e2e8eb; }
+  .layer-label.l3 { background: #292c25; color: #fff; }
+  .layer-label.l3 span { color: rgba(255,255,255,.55); }
+  .layer-label.l4 { background: #eae3d6; }
+  .boxes { display: flex; gap: 10px; }
+  .box { flex: 1 1 0; min-width: 0; border-radius: 15px; background: var(--white); border: 1px solid var(--line); padding: 12px 12px 11px; position: relative; }
+  .box b { display: block; font-size: 13px; letter-spacing: -.015em; line-height: 1.3; }
+  .box span { display: block; font-size: 10.5px; line-height: 1.4; color: #77736a; margin-top: 3px; }
+  .box.core { background: #1c1f1b; border-color: #1c1f1b; color: #fff; }
+  .box.core span { color: rgba(255,255,255,.55); }
+  .box.hl { border-top: 4px solid var(--lime-deep); }
+  .box.optional { border-style: dashed; background: transparent; }
+  .box.optional b { color: #6d695e; }
+  .arrow-row { display: flex; align-items: center; gap: 9px; margin: 7px 0 7px 148px; color: #8b877b; font-size: 11px; }
+  .arrow-row .line { flex: 1; height: 1px; background: var(--line); }
+  .arrow-row .txt { padding: 3px 8px; border-radius: 99px; background: var(--paper); border: 1px solid var(--line); }
+  .ext-row { display: flex; gap: 12px; margin-top: 18px; }
+  .ext { border-radius: 15px; padding: 12px 15px; display: flex; align-items: center; gap: 12px; flex: 1; }
+  .ext.camera { background: #1b1e1a; color: #fff; flex: 1.35; }
+  .ext.camera span { color: rgba(255,255,255,.55); }
+  .ext.photos { background: #e7edcf; }
+  .ext.files { background: #eae4d7; }
+  .ext .ic { width: 34px; height: 34px; border-radius: 11px; background: rgba(255,255,255,.1); display: flex; align-items: center; justify-content: center; flex: 0 0 34px; font-size: 17px; }
+  .ext.camera .ic { background: var(--lime); color: var(--ink); }
+  .ext b { display: block; font-size: 13px; }
+  .ext span { display: block; font-size: 10.5px; line-height: 1.4; color: #6e6b61; margin-top: 2px; }
+  .arch-cross { margin-top: 16px; border-top: 1px dashed rgba(17,19,16,.18); padding-top: 13px; display: flex; gap: 24px; font-size: 11.5px; color: #6f6c62; }
+  .arch-cross b { color: var(--ink); }
+
+  /* ---------- state diagrams ---------- */
+  #states { min-height: 0; }
+  .state-section { border: 1px solid var(--line); border-radius: 20px; padding: 20px 22px 18px; background: rgba(255,253,248,.55); }
+  .state-section + .state-section { margin-top: 18px; }
+  .ss-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 15px; }
+  .ss-head h3 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+  .ss-head p { margin: 0; font-size: 11.5px; color: #7a776d; }
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .st { flex: 1 1 0; border-radius: 13px; border: 1px solid rgba(17,19,16,.15); background: var(--white); padding: 10px 10px 9px; min-height: 68px; display: flex; flex-direction: column; justify-content: center; position: relative; }
+  .st b { font-size: 12.5px; line-height: 1.3; letter-spacing: -.01em; }
+  .st span { font-size: 10px; line-height: 1.38; color: #77736a; margin-top: 3px; }
+  .st .code { font-family: "SF Mono", ui-monospace, monospace; font-size: 8.5px; color: #8f8b80; margin-top: 4px; letter-spacing: .02em; }
+  .st.active { background: var(--lime); border-color: transparent; }
+  .st.active span, .st.active .code { color: rgba(21,26,8,.6); }
+  .st.dark { background: var(--ink); color: #fff; border-color: transparent; }
+  .st.dark span { color: rgba(255,255,255,.5); }
+  .st.amber { background: #fbf0d5; border-color: #edd9aa; }
+  .st.rose { background: #f8e2db; border-color: #efc8bb; }
+  .st.green { background: #e4eece; border-color: #d3e0b3; }
+  .arr { width: 31px; flex: 0 0 31px; display: flex; align-items: center; justify-content: center; color: #999487; font-size: 18px; }
+  .arr.down { transform: rotate(90deg); }
+  .branch-row { display: flex; gap: 12px; margin-top: 10px; margin-left: 80px; }
+  .branch { flex: 1; border-radius: 12px; background: #ece8de; padding: 9px 11px; font-size: 10.5px; color: #656258; line-height: 1.45; }
+  .branch b { color: #292b26; font-size: 11px; }
+  .note-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; font-size: 11px; line-height: 1.5; color: #757268; }
+  .note-row .mark { width: 6px; height: 6px; border-radius: 50%; background: var(--lime-deep); flex: 0 0 6px; margin-top: 5px; }
+  .job-flow .st { min-height: 75px; }
+  .loop { display: flex; align-items: center; gap: 10px; margin-top: 11px; padding: 9px 11px; border-radius: 12px; border: 1px dashed rgba(17,19,16,.2); font-size: 10.5px; color: #656258; line-height: 1.45; }
+  .loop b { color: #292b26; }
+  .loop .arrow { color: #9d9788; font-size: 15px; }
+  .legend { display: flex; gap: 18px; font-size: 11px; color: #6f6c62; margin-top: 14px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: -1px; }
+</style>
+</head>
+<body>
+
+<!-- ================= IA ================= -->
+<section class="figure" id="ia">
+  <div class="fig-head">
+    <div class="left"><span class="fig-kicker">图 1</span><h2 class="fig-title">信息架构：三个页签，一条沉浸式拍摄路线</h2></div>
+    <div class="fig-sub">IA · v0.1</div>
+  </div>
+  <div class="ia-root"><div class="node"><i></i>NikonLink</div></div>
+  <div class="ia-connector"></div>
+  <div class="ia-cols">
+    <div class="ia-col camera">
+      <div class="col-title">相机 <span>默认页签 · 所有相机任务的起点</span></div>
+      <div class="ia-item">
+        <div class="row"><h4>连接引导</h4><span class="tag outline">未连接</span></div>
+        <p>三步说明 → 查找 Z 30 → 首次校验；失败时给出可执行的检查清单。</p>
+      </div>
+      <div class="ia-item home">
+        <div class="row"><h4>相机首页</h4><span class="tag green">已连接</span></div>
+        <p>设备状态卡 · 新片摘要 · “收新片” · “遥控拍摄” · “浏览相机” · 上次接收。</p>
+      </div>
+      <div class="ia-item immersive">
+        <div class="row"><h4>遥控拍摄</h4><span class="tag dark">全屏</span></div>
+        <p>实时取景、触摸对焦、曝光参数、拍照 / 录像、最近拍摄回看。</p>
+        <div class="sub"><span>照片（P/S/A/M）</span><span>视频（P/M）</span><span>录制态</span><span>能力不足时隐藏</span></div>
+      </div>
+      <div class="ia-item">
+        <div class="row"><h4>相机照片</h4><span class="tag">选片页</span></div>
+        <p>新片 / 全部 / 照片 / 视频 / RAW；按日期与类型筛选；RAW+JPEG 成组；多选。</p>
+      </div>
+      <div class="ia-item">
+        <div class="row"><h4>传输</h4><span class="tag amber">全屏 sheet</span></div>
+        <p>进行中 → 已暂停 / 重连 → 校验 → 已保存；可暂停、取消、恢复；进度在首页保留。</p>
+      </div>
+      <div class="ia-note"><span class="dot"></span><div>“遥控”与“批量传输”互斥：进入遥控前若在传输，先暂停并解释；遥控结束后再收新片。</div></div>
+    </div>
+    <div class="ia-col inbox">
+      <div class="col-title">收件箱 <span>最近接收的工作副本</span></div>
+      <div class="ia-item">
+        <div class="row"><h4>接收结果</h4><span class="tag green">已保存</span></div>
+        <p>本次拍摄 / 全部 / 照片 / 视频；展示文件、尺寸、保存到系统相册的状态。</p>
+      </div>
+      <div class="ia-item">
+        <div class="row"><h4>选择与动作</h4></div>
+        <p>多选 → 系统分享、再次保存到相册、清理本地副本。</p>
+        <div class="sub"><span>分享</span><span>再次保存</span><span>删除本地副本</span></div>
+      </div>
+      <div class="ia-item">
+        <div class="row"><h4>数据归属说明</h4><span class="tag outline">信任层</span></div>
+        <p>系统相册是长期副本；收件箱是 7 天工作副本。清理本地文件不删除系统相册中的原片。</p>
+      </div>
+      <div class="ia-note"><span class="dot"></span><div>收件箱不承担云相册 / 编辑器的职责；无账号、无上传、无信息流。</div></div>
+    </div>
+    <div class="ia-col settings">
+      <div class="col-title">设置 <span>低频，但决定信任</span></div>
+      <div class="ia-item">
+        <h4>设备与连接</h4>
+        <p>已记住的 Z 30、固件、重新连接、忘记设备、连接帮助。</p>
+      </div>
+      <div class="ia-item">
+        <h4>导入与存储</h4>
+        <p>系统相册名称、RAW / 视频默认勾选、本地副本保留 7 天、缓存占用。</p>
+      </div>
+      <div class="ia-item">
+        <h4>拍摄偏好</h4>
+        <p>保持屏幕常亮、网格、快门触感、拍摄后自动回传（仅照片）、视频回传确认。</p>
+      </div>
+      <div class="ia-item">
+        <h4>隐私与关于</h4>
+        <p>默认关闭诊断、导出脱敏日志、许可与兼容性声明、非官方关联声明。</p>
+      </div>
+    </div>
+  </div>
+  <div class="ia-global">
+    <b>全局层</b><span>连接状态胶囊（始终真实）</span><span class="sep"></span><span>传输进度坞（从任意页返回任务）</span><span class="sep"></span><span>系统相册权限与保存结果</span><span class="sep"></span><span>系统分享面板</span>
+  </div>
+  <div class="cap-note"><b>设计取舍：</b>不设“图库 / 编辑 / 发现”页签。Z 30 的原始文件留在系统相册，应用只管理“最近接收的工作副本”和可恢复的传输任务，避免变成第二座照片孤岛。</div>
+</section>
+
+<!-- ================= ARCHITECTURE ================= -->
+<section class="figure" id="arch">
+  <div class="fig-head">
+    <div class="left"><span class="fig-kicker">图 2</span><h2 class="fig-title">系统架构：协议下沉，状态上浮，平台能力做适配</h2></div>
+    <div class="fig-sub">v0.2 · 个人自用 · Android 单端 · 原生 Kotlin</div>
+  </div>
+
+  <div class="layer">
+    <div class="layer-label l1"><b>体验层</b><span>Android 原生<br>Jetpack Compose</span></div>
+    <div class="boxes">
+      <div class="box"><b>连接引导</b><span>权限、加入热点、查找与诊断</span></div>
+      <div class="box"><b>相机首页</b><span>状态、新片摘要、主动作</span></div>
+      <div class="box"><b>遥控拍摄</b><span>取景、对焦、参数、拍照 / 录像</span></div>
+      <div class="box"><b>相机照片</b><span>筛选、RAW+JPEG 成组、多选</span></div>
+      <div class="box"><b>传输</b><span>进度、暂停 / 恢复、错误说明</span></div>
+      <div class="box"><b>收件箱 / 设置</b><span>分享、保存状态、隐私选项</span></div>
+    </div>
+  </div>
+  <div class="arrow-row"><span class="line"></span><span class="txt">只读取不可变状态；通过 Intent / Command 发起动作</span><span class="line"></span></div>
+  <div class="layer">
+    <div class="layer-label l2"><b>应用服务层</b><span>平台原生 · 有状态编排</span></div>
+    <div class="boxes">
+      <div class="box"><b>ConnectionCoordinator</b><span>网络切换、会话所有权、重连</span></div>
+      <div class="box"><b>CatalogSynchronizer</b><span>目录快照、增量新片、缓存</span></div>
+      <div class="box"><b>TransferEngine</b><span>持久队列、调度、暂停 / 恢复</span></div>
+      <div class="box"><b>CaptureController</b><span>取景循环、参数写读确认</span></div>
+      <div class="box"><b>ImportService</b><span>原子提交、系统相册、幂等记录</span></div>
+      <div class="box"><b>Settings + Diagnostics</b><span>偏好、脱敏日志、恢复入口</span></div>
+    </div>
+  </div>
+  <div class="arrow-row"><span class="line"></span><span class="txt">纯 Kotlin 模块 / 同一进程：连接、进度、对象、错误、能力</span><span class="line"></span></div>
+  <div class="layer">
+    <div class="layer-label l3"><b>协议与传输</b><span>纯 Kotlin · 不依赖 Android<br>可单测 · sans‑I/O</span></div>
+    <div class="boxes">
+      <div class="box core"><b>LinkSession</b><span>会话代际、超时、取消</span></div>
+      <div class="box core"><b>PTP/IP client</b><span>命令 / 事件双通道、序列化</span></div>
+      <div class="box core"><b>Object codec</b><span>dataset、属性、能力协商</span></div>
+      <div class="box core"><b>Transfer worker</b><span>流式写入 .part、范围恢复</span></div>
+      <div class="box core"><b>Checksum</b><span>长度 + SHA-256、校验清单</span></div>
+      <div class="box core"><b>Nikon profile</b><span>Z 30 扩展：取景、快门、录像</span></div>
+      <div class="box core optional"><b>BLE 配网</b><span>v0.2 不排期 · 以后再说</span></div>
+    </div>
+  </div>
+  <div class="arrow-row"><span class="line"></span><span class="txt">仅通过接口调用；平台实现不泄漏到协议层</span><span class="line"></span></div>
+  <div class="layer">
+    <div class="layer-label l4"><b>平台适配层</b><span>Android 实现<br>不泄漏到协议层</span></div>
+    <div class="boxes">
+      <div class="box"><b>Wi-Fi / Network</b><span>加入 AP、绑定 socket、恢复网络</span></div>
+      <div class="box"><b>前台 / 后台</b><span>Android FGS；iOS 前台 + 可恢复</span></div>
+      <div class="box"><b>照片与文件</b><span>相册写入、可访问范围、路径</span></div>
+      <div class="box"><b>安全存储</b><span>Keychain / Keystore</span></div>
+      <div class="box"><b>本地数据库</b><span>SQLite：资产、任务、导入账本</span></div>
+      <div class="box"><b>通知与触感</b><span>传输通知、快门 / 错误触感</span></div>
+    </div>
+  </div>
+
+  <div class="ext-row">
+    <div class="ext camera">
+      <div class="ic">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2.8" y="6.2" width="18.4" height="13.5" rx="3.4"/><circle cx="12" cy="13" r="4.1"/><path d="M8 6.2 9.4 3.8h5.2L16 6.2"/></svg>
+      </div>
+      <div><b>Nikon Z 30 · 相机 Wi-Fi AP</b><span>PTP/IP :15740（命令 + 事件）；引导式 Wi‑Fi 直连；不依赖 BLE / 云端</span></div>
+    </div>
+    <div class="ext photos">
+      <div class="ic">▣</div>
+      <div><b>系统相册</b><span>长期副本；写入成功 = 可分享</span></div>
+    </div>
+    <div class="ext files">
+      <div class="ic">⌁</div>
+      <div><b>系统分享面板</b><span>由 OS 接管，应用不读取目标 App</span></div>
+    </div>
+  </div>
+  <div class="arch-cross">
+    <span><b>横切 1</b> 本地优先，不上传影像 / EXIF</span>
+    <span><b>横切 2</b> 稳定错误码 + 用户可执行文案</span>
+    <span><b>横切 3</b> 幂等导入账本 + 崩溃恢复</span>
+    <span><b>横切 4</b> 能力协商：没有的控件不出现</span>
+    <span><b>*</b> BLE / iOS / 上架：v0.2 不排期</span>
+  </div>
+  <div class="cap-note"><b>v0.2 的单端取舍：</b>只做 Android、一个人开发，因此 <b>不引入 Rust/C++/KMP/Flutter</b>；用原生 Kotlin + Compose。协议、事务、续传、校验与 dedupe 放在不依赖 Android 的纯 Kotlin 模块里，便于 JVM 单测；Wi‑Fi 租约/socket、前台服务、MediaStore、Keystore 留在 Android 适配层。以后若真要做 iOS，再评估 Swift 重写或抽共享库。</div>
+</section>
+
+<!-- ================= STATES ================= -->
+<section class="figure" id="states">
+  <div class="fig-head">
+    <div class="left"><span class="fig-kicker">图 3</span><h2 class="fig-title">状态机：把“断开”当成正常状态来设计</h2></div>
+    <div class="fig-sub">连接 + 传输任务 · 可恢复性基线</div>
+  </div>
+
+  <div class="state-section">
+    <div class="ss-head"><h3>连接会话</h3><p>用户意图驱动；任何失败都能落到可解释、可重试的状态</p></div>
+    <div class="flow">
+      <div class="st"><b>未连接</b><span>展示连接引导；不主动扫网</span><div class="code">DISCONNECTED</div></div>
+      <div class="arr">→</div>
+      <div class="st"><b>检查准备</b><span>权限、Wi-Fi、相机开机提示</span><div class="code">PREPARING</div></div>
+      <div class="arr">→</div>
+      <div class="st"><b>加入相机热点</b><span>系统 / 应用内加入；记录网络所有权</span><div class="code">JOINING_WIFI</div></div>
+      <div class="arr">→</div>
+      <div class="st"><b>握手与识别</b><span>15740 → PTP/IP 双通道 → OpenSession</span><div class="code">CONNECTING</div></div>
+      <div class="arr">→</div>
+      <div class="st active"><b>已连接</b><span>读取设备信息与能力；空闲</span><div class="code">READY</div></div>
+      <div class="arr">→</div>
+      <div class="st"><b>会话任务</b><span>目录 / 传输 / 遥控（互斥策略）</span><div class="code">BROWSING · TRANSFER · REMOTE</div></div>
+    </div>
+    <div class="branch-row">
+      <div class="branch"><b>用户取消 / 加入失败：</b>回到未连接，保留已填信息；不重试。若 AP 不在线，引导检查相机 Wi-Fi 与密码。</div>
+      <div class="branch"><b>握手失败：</b>重试 1 次后进入“连接失败”；保留诊断码，区分“连错 Wi-Fi / 相机忙 / 非 Z 30”。</div>
+      <div class="branch"><b>会话中断：</b>READY 或任务态进入 RECONNECTING；指数退避 + 前台恢复立即探测；成功后重建会话与目录，恢复任务。</div>
+      <div class="branch"><b>离开：</b>停止取景 → 关闭会话 → 释放应用绑定的网络；如网络由应用加入，尝试恢复之前网络。</div>
+    </div>
+    <div class="loop"><b>RECONNECTING</b><span class="arrow">⟲</span>保持同一相机身份与任务；最多 3 轮 / 30 秒有界退避，失败后展示“重新连接”与检查清单；不静默吞掉断线。</div>
+    <div class="note-row"><span class="mark"></span><div><b>互斥策略（MVP）：</b>批量传输期间进入遥控会先暂停传输并说明；遥控期间不启动大文件回传。每轮只持有一个会话所有权与一个“主任务”，防止命令通道互相阻塞。</div></div>
+  </div>
+
+  <div class="state-section job-flow">
+    <div class="ss-head"><h3>传输任务（单个文件）</h3><p>只有校验通过、原子提交成功的文件才进入相册；不会出现“半张照片”</p></div>
+    <div class="flow">
+      <div class="st"><b>排队</b><span>已选且已估算空间</span><div class="code">QUEUED</div></div>
+      <div class="arr">→</div>
+      <div class="st active"><b>下载到 .part</b><span>流式分块；内存 O(1)</span><div class="code">TRANSFERRING</div></div>
+      <div class="arr">→</div>
+      <div class="st"><b>校验</b><span>字节数 + SHA-256 + 文件头</span><div class="code">VERIFYING</div></div>
+      <div class="arr">→</div>
+      <div class="st"><b>原子提交</b><span>同卷重命名到收件箱</span><div class="code">COMMITTING</div></div>
+      <div class="arr">→</div>
+      <div class="st"><b>写入相册</b><span>系统相册创建；记录 asset id</span><div class="code">IMPORTING</div></div>
+      <div class="arr">→</div>
+      <div class="st green"><b>已完成</b><span>账本幂等落账；可分享</span><div class="code">DONE</div></div>
+    </div>
+    <div class="loop"><b>已暂停</b><span class="arrow">⟲</span>断网、切后台、相机休眠、空间不足 → 保留 .part 与已确认偏移；回到前台 / 重新连上 / 释放空间后，仅恢复未完成部分。若无范围读取能力，则该文件从头重下，不重复写相册。</div>
+    <div class="loop"><b>失败与取消</b><span class="arrow">⟲</span>校验失败重试 1 次，仍失败则丢弃 .part 并提示；取消只作用于未完成任务，已保存文件保留。非幂等动作（快门 / 开始录像）永不自动重试。</div>
+    <div class="legend">
+      <span><i style="background:var(--lime)"></i>主路径中的活跃态</span>
+      <span><i style="background:#e4eece"></i>完成态</span>
+      <span><i style="background:#fbf0d5"></i>可恢复 / 需用户确认</span>
+      <span><i style="background:#eae6db"></i>中间态</span>
+    </div>
+  </div>
+  <div class="cap-note"><b>核心不变量：</b>① 原始字节不被改写；② 一个相机对象只对应一条导入账本记录；③ 相册中不出现未完成文件；④ 断开后已完成的进度不丢失；⑤ 相机端永不因传输失败而被删除 / 格式化。</div>
+</section>
+
+</body>
+</html>
