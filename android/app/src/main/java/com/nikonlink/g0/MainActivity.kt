@@ -1640,6 +1640,7 @@ class MainActivity : Activity() {
                 index = 0
                 clearG1dStateFiles()
                 saveG1dQueue(items, 0)
+                runCatching { File(filesDir, "g1d_batch_start").writeText(System.currentTimeMillis().toString()) }
                 val kindCounts = items.groupingBy { it.kind }.eachCount()
                 appendLog("G1d 新队列：${items.size} 项未导入 ${if (gateTarget) "混合" else modeLabel}（${kindCounts.entries.joinToString(" / ") { "${it.key} ${it.value}" }}；最新优先），合计 ${"%.1f".format(Locale.US, items.sumOf { it.size } / 1048576.0)} MiB。")
             }
@@ -3255,7 +3256,7 @@ class MainActivity : Activity() {
                 setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
                 setTextColor(Color.parseColor(if (active) "#101113" else "#77766F"))
                 setPadding(0, dp(3), 0, 0)
-            })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             if (active) {
                 item.addView(View(this).apply { background = ovalBg("#AFCB3F") }, LinearLayout.LayoutParams(dp(4), dp(4)).apply { topMargin = dp(3) })
             } else {
@@ -3313,9 +3314,9 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(16), dp(20), dp(14))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(190)).apply { topMargin = dp(14) }
         }
-        deviceCard.addView(View(this).apply { background = ovalBg("#222A1D", "#3D4A2E", 2) }, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(-48) })
-        deviceCard.addView(View(this).apply { background = ovalBg("#192015", "#DDFB67", 1) }, FrameLayout.LayoutParams(dp(108), dp(108), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(-28) })
-        deviceCard.addView(View(this).apply { background = ovalBg("#283220") }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(2) })
+        deviceCard.addView(View(this).apply { background = ovalBg("#222A1D", "#3D4A2E", 2) }, FrameLayout.LayoutParams(dp(132), dp(132), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(-22) })
+        deviceCard.addView(View(this).apply { background = ovalBg("#192015", "#DDFB67", 1) }, FrameLayout.LayoutParams(dp(94), dp(94), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(-3) })
+        deviceCard.addView(View(this).apply { background = ovalBg("#283220") }, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(16) })
         val dc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val dcTop = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -3533,7 +3534,7 @@ class MainActivity : Activity() {
         } else {
             SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(latest.ts))
         }
-        val batch = entries.count { it.ts > 0 && Math.abs(it.ts - latest.ts) <= 120_000L }
+        val batch = latestBatchOf(entries).size
         return "上次接收  $whenText · ${batch.coerceAtLeast(1)} 项"
     }
 
@@ -4143,6 +4144,7 @@ class MainActivity : Activity() {
         if (qItems.isEmpty()) return
         clearG1dStateFiles()
         saveG1dQueue(qItems, 0)
+        runCatching { File(filesDir, "g1d_batch_start").writeText(System.currentTimeMillis().toString()) }
         browseSelected.clear()
         appendLog("选片页：建立队列 ${qItems.size} 项 / ${qItems.sumOf { it.size }} bytes；开始接收")
         switchUi(true)
@@ -4178,7 +4180,8 @@ class MainActivity : Activity() {
         3L -> "A"
         4L -> "S"
         2L, 5L, 6L, 7L, 39L, 40L, 41L, 42L, 43L -> "P"
-        else -> "SCN"
+        in 8L..38L -> "SCN"
+        else -> "—"
     }
 
     private fun updateRemoteExposureTiles(iso: Long?, shutter: Long?, aperture: Long?, ev: Long?, mode: String?) {
@@ -4627,7 +4630,9 @@ class MainActivity : Activity() {
                     var mode: String? = null
                     try {
                         val md = c.getDevicePropDesc(0x500A)
-                        mode = exposureModeShort(decodePtpInt(c.getDevicePropValueRaw(0x500A), md.dataType))
+                        val rawMode = decodePtpInt(c.getDevicePropValueRaw(0x500A), md.dataType)
+                        mode = exposureModeShort(rawMode)
+                        appendLog("遥控：曝光模式 0x500A raw=$rawMode → $mode")
                     } catch (_: Exception) {
                     }
                     runOnUiThread { if (remoteVisible) updateRemoteExposureTiles(iso, shutter, aperture, ev, mode) }
@@ -5352,12 +5357,29 @@ class MainActivity : Activity() {
         return root
     }
 
-    private fun inboxLatestBatch(): List<G1HistoryEntry> {
-        if (inboxAll.isEmpty()) return emptyList()
-        val latest = inboxAll.maxByOrNull { it.ts } ?: return emptyList()
-        if (latest.ts <= 0) return emptyList()
-        return inboxAll.filter { it.ts > 0 && Math.abs(it.ts - latest.ts) <= 120_000L }
+    private fun readG1dBatchStart(): Long? =
+        runCatching { File(filesDir, "g1d_batch_start").readText().trim().toLongOrNull() }.getOrNull()
+
+    /** Entries from the current receive batch. Prefer persisted batch start; old data uses a contiguous 5-min cluster. */
+    private fun latestBatchOf(entries: List<G1HistoryEntry>): List<G1HistoryEntry> {
+        if (entries.isEmpty()) return emptyList()
+        val start = readG1dBatchStart()
+        if (start != null && start > 0) return entries.filter { it.ts >= start }
+        val sorted = entries.filter { it.ts > 0 }.sortedByDescending { it.ts }
+        if (sorted.isEmpty()) return emptyList()
+        val batch = ArrayList<G1HistoryEntry>()
+        var prev = sorted[0].ts
+        batch.add(sorted[0])
+        for (e in sorted.drop(1)) {
+            if (prev - e.ts <= 300_000L) {
+                batch.add(e)
+                prev = e.ts
+            } else break
+        }
+        return batch
     }
+
+    private fun inboxLatestBatch(): List<G1HistoryEntry> = latestBatchOf(inboxAll)
 
     private fun updateInboxChips() {
         val batchCount = inboxLatestBatch().size

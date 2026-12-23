@@ -9,13 +9,13 @@ NikonLink · Android 个人影像伴侣
 [![Android 13+](https://img.shields.io/badge/Android-13%2B-3DDC84?logo=android&logoColor=white&style=flat-square)](#安装与使用)
 [![Kotlin](https://img.shields.io/badge/Kotlin-native-7F52FF?logo=kotlin&logoColor=white&style=flat-square)](#技术栈与实现)
 [![Local only](https://img.shields.io/badge/local--only-no%20cloud-101113?style=flat-square)](#隐私与数据)
-[![Version](https://img.shields.io/badge/version-0.14-DDFB67?labelColor=101113&style=flat-square)](android/README.md)
+[![Version](https://img.shields.io/badge/version-0.15-DDFB67?labelColor=101113&style=flat-square)](android/README.md)
 
 **收新片 · 选片 · 遥控拍摄 · 收件箱/分享** —— 全部通过相机自带 Wi‑Fi 在手机本地完成。
 
 <img src="docs/assets/wireframes/02-home.png" width="160" alt="首页设计示意"> <img src="docs/assets/wireframes/04-camera-gallery.png" width="160" alt="选片设计示意"> <img src="docs/assets/wireframes/03-remote.png" width="160" alt="遥控设计示意">
 
-<sub>上排为 v0.2 设计示意；**v0.14 已按 01–06 示意图重做正式 UI**（引导 / 首页 / 选片 / 遥控 / 传输 / 收件箱），实机以 APK 为准。设计稿见 [设计文档](docs/NikonLink-设计文档-v0.2.pdf)，落地说明见 [UI-v0.14](docs/poc/UI-v0.14-按示意图重做正式UI.md)。</sub>
+<sub>上排为 v0.2 设计示意；**v0.14 已按 01–06 示意图重做正式 UI**（引导 / 首页 / 选片 / 遥控 / 传输 / 收件箱），v0.15 按首轮真机截图修整（Tab 居中 / 本次数量 / 曝光模式 / 镜头环），实机以 APK 为准。设计稿见 [设计文档](docs/NikonLink-设计文档-v0.2.pdf)；落地说明见 [UI-v0.14](docs/poc/UI-v0.14-按示意图重做正式UI.md) 与 [UI-v0.15 截图修整](docs/poc/UI-v0.15-截图对照与修整.md)。</sub>
 
 </div>
 
@@ -38,7 +38,7 @@ NikonLink · Android 个人影像伴侣
 | **选片** | 新片 / 全部 / 照片 / 视频 / RAW 筛选；按拍摄日分组、3 列圆角缩略图、图内勾选、JPEG+RAW 成组；`已选 N 项` 吸底栏；视频二次确认；`接收所选` 走同一传输队列 |
 | **遥控拍摄** | 深色取景卡：实时 LiveView 640×424、帧率、真实曝光读数（ISO / 快门 / 光圈 / EV / 曝光模式）；白色快门环 → 停取景 → 写卡拍照 → 自动恢复取景；AF / 视频暂未支持会明确提示 |
 | **传输** | 独立进度页：百分比 / 进度条 / 逐项状态（已保存 / 接收中 / 已暂停 / 等待中）；`暂停传输`；断线显示 `连接断了一下，不用重来` + `重新连接 Z 30`；恢复从 `.part` 续传；`取消` 清空未完成队列（已保存项保留） |
-| **收件箱 / 最近下载** | 双列卡片（缩略图 / 类型 / 大小 / 已保存）；`本次拍摄 / 全部 / 照片 / 视频` 筛选；点按打开；右上圈 / 长按多选 → 系统分享（JPEG/NEF/视频，走自建只读 `InboxProvider`）；`管理` 全选当前 / 清空 |
+| **收件箱 / 最近下载** | 双列卡片（缩略图 / 类型 / 大小 / 已保存）；`本次拍摄 / 全部 / 照片 / 视频` 筛选（本次批次由 `g1d_batch_start` 持久记录）；点按打开；右上圈 / 长按多选 → 系统分享（JPEG/NEF/视频，走自建只读 `InboxProvider`）；`管理` 全选当前 / 清空 |
 | **设置** | 连接帮助 4 步、存储统计（账本 / 历史 / 可用空间 / 收件箱 NEF）、关于 |
 | **调试页** | 保留 G0/G1/G2 门槛工具、队列/账本操作、PSS 采样、速度基准（1/2/4 MiB、GetObject）、日志 |
 
@@ -72,7 +72,7 @@ NikonLink · Android 个人影像伴侣
 **要求**：Android 13+（minSdk 31）；Nikon Z 30 并开启相机 Wi‑Fi 连接（AP 模式）。当前只在这台 Z 30 / Android 13 手机上验证。
 
 1. 下载仓库内 APK：[`android/artifacts/NikonLink-G0-debug.apk`](android/artifacts/NikonLink-G0-debug.apk)
-   - debug 签名、应用显示名 **回片**、versionName 0.13；SHA‑256 `07435b5c8f70d772f733099d63f473adf3a1d61ef4a21c21bf814165c3600f61`（完整校验见 [android/README.md](android/README.md#快速开始)）。
+   - debug 签名、应用显示名 **回片**、versionName 0.13；SHA‑256 `292d3d0a1ae462ce13dd8c4f890f1ee786049a820f76e2ae6d1832e45f05db56`（完整校验见 [android/README.md](android/README.md#快速开始)）。
    - 也可以发到手机点击安装，或 `adb install -r android/artifacts/NikonLink-G0-debug.apk`。小米手机需允许“通过 USB 安装应用”并确认弹窗。
    - **不是 Google Play 发布版**；首次安装/换签名可能需要先卸载旧包（会清 App 数据，但不会删系统相册里的照片）。
 2. 相机：退出 SnapBridge → 打开 Wi‑Fi 连接 → 记住屏幕上的 SSID / 密码。长期间取景/空闲请把 **c3 待机定时器设为“无限制”**（否则约 65 s 后会退出 LiveView）。
@@ -156,6 +156,7 @@ scripts/       文档生成脚本
 - **开发与验证记录**：[docs/DEVLOG-2026-12-22.md](docs/DEVLOG-2026-12-22.md) · [docs/poc/](docs/poc/)（G0/G1/G2、UI v0.3–v0.13）
 - **更名与图标**：[docs/poc/UI-v0.13-更名回片与图标.md](docs/poc/UI-v0.13-更名回片与图标.md)
 - **v0.14 按示意图重做 UI**：[docs/poc/UI-v0.14-按示意图重做正式UI.md](docs/poc/UI-v0.14-按示意图重做正式UI.md)（落地范围、与示意图差异、真机检查清单）
+- **v0.15 首轮截图对照与修整**：[docs/poc/UI-v0.15-截图对照与修整.md](docs/poc/UI-v0.15-截图对照与修整.md)（Tab 居中、本次批次计数、曝光模式 raw、镜头环）
 - **开发/构建说明**：[android/README.md](android/README.md)
 - **研究底稿**：[research/protocol.md](research/protocol.md) · [research/product.md](research/product.md) · [research/architecture.md](research/architecture.md)
 
