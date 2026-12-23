@@ -141,12 +141,38 @@ class MainActivity : Activity() {
     private var transferWifiLock: WifiManager.WifiLock? = null
     private var transferWifiLockHeld = false
 
+    private lateinit var transferRoot: LinearLayout
+    private var transferVisible = false
+    private var transferContent: LinearLayout? = null
+    private var transferListScroll: ScrollView? = null
+    private var transferBottom: LinearLayout? = null
+    private var transferCancelBtn: TextView? = null
+    @Volatile private var g1dPauseRequested = false
+    @Volatile private var g1dCancelRequested = false
+    @Volatile private var g1dUserPaused = false
+    @Volatile private var resumeQueueAfterConnect = false
+
     private val timeFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
 
     // Formal home UI (first usable slice) layered over the debug page.
     private lateinit var debugRoot: ScrollView
     private lateinit var homeRoot: ScrollView
     private var homeVisible = true
+    private lateinit var guideRoot: ScrollView
+    private var guideVisible = false
+    private var guideStatusText: TextView? = null
+    private var guideConnectBtn: Button? = null
+    private var guideHelpText: TextView? = null
+    private var tabBar: LinearLayout? = null
+    private var homeDisconnectLink: TextView? = null
+    private var homeNewEyebrow: TextView? = null
+    private var homeNewNote: TextView? = null
+    private var homeBrowseLink: TextView? = null
+    private var homeRemoteCard: View? = null
+    private var homeBrowseCard: View? = null
+    private var homeLastReceiveText: TextView? = null
+    private var homeViewHistoryBtn: TextView? = null
+    private var homeRefreshLink: TextView? = null
     private var homeStatusText: TextView? = null
     private var homeDeviceText: TextView? = null
     private var homeConnBadge: TextView? = null
@@ -171,7 +197,7 @@ class MainActivity : Activity() {
     private var homeBrowseBtn: Button? = null
     private var homeRemoteBtn: Button? = null
     private var homeInboxBtn: Button? = null
-    private var homeSettingsBtn: Button? = null
+    private var homeSettingsBtn: View? = null
 
     // Settings page (v0.7 first slice): connection help, storage and about.
     private lateinit var settingsRoot: LinearLayout
@@ -191,6 +217,17 @@ class MainActivity : Activity() {
     private lateinit var inboxSummary: TextView
     private lateinit var inboxMoreBtn: Button
     private lateinit var inboxEmpty: TextView
+    private var inboxBanner: LinearLayout? = null
+    private var inboxBannerTitle: TextView? = null
+    private var inboxBannerSub: TextView? = null
+    private var inboxSelText: TextView? = null
+    private var inboxSelDetail: TextView? = null
+    private var inboxShareBtn: Button? = null
+    private var inboxManageBtn: TextView? = null
+    private var inboxFootText: TextView? = null
+    private val inboxSelected = LinkedHashSet<String>()
+    private val inboxCardRoots = HashMap<String, LinearLayout>()
+    private val inboxCardBadges = HashMap<String, TextView>()
     private val inboxChips = HashMap<String, TextView>()
     private val inboxAll = ArrayList<G1HistoryEntry>()
     private var inboxFiltered: List<G1HistoryEntry> = emptyList()
@@ -209,8 +246,19 @@ class MainActivity : Activity() {
     private var remoteStatusText: TextView? = null
     private var remoteExposureText: TextView? = null
     private var remoteLiveInfo: TextView? = null
-    private var remoteShutterBtn: Button? = null
-    private var remoteRetryBtn: Button? = null
+    private var remoteShutterBtn: View? = null
+    private var remoteRetryBtn: TextView? = null
+    private var remoteConnBadge: TextView? = null
+    private var remoteStateBadge: TextView? = null
+    private var remoteDeviceText: TextView? = null
+    private var remoteModeValue: TextView? = null
+    private var remoteShutterValue: TextView? = null
+    private var remoteApertureValue: TextView? = null
+    private var remoteIsoValue: TextView? = null
+    private var remoteEvValue: TextView? = null
+    private var remoteWbValue: TextView? = null
+    private var remoteLastThumb: ImageView? = null
+    private var remoteLastThumbModified: Long = -1L
 
     // Selection page (v0.4 first slice): cache the last full scan, filter/select/send.
     private lateinit var browseRoot: LinearLayout
@@ -228,8 +276,12 @@ class MainActivity : Activity() {
     private lateinit var browseRecvBtn: Button
     private lateinit var browseMoreBtn: Button
     private lateinit var browseStatusText: TextView
+    private var browseSelectedTop: TextView? = null
+    private var browseSelDetail: TextView? = null
+    private var browseClearText: TextView? = null
+    private var browseEntries: List<BrowseEntry> = emptyList()
     private val browseChips = HashMap<String, TextView>()
-    private val browseCellRoots = HashMap<Long, LinearLayout>()
+    private val browseCellRoots = HashMap<Long, View>()
     private val browseCellBadges = HashMap<Long, TextView>()
     private val browseImageViews = HashMap<Long, ImageView>()
     private val browseThumbs = ConcurrentHashMap<Long, Bitmap>()
@@ -240,16 +292,26 @@ class MainActivity : Activity() {
         val container = FrameLayout(this)
         debugRoot = buildUi() as ScrollView
         homeRoot = buildHomeUi()
+        guideRoot = buildGuideUi()
         browseRoot = buildBrowseUi()
         remoteRoot = buildRemoteUi()
         inboxRoot = buildInboxUi()
         settingsRoot = buildSettingsUi()
+        transferRoot = buildTransferUi()
+        tabBar = buildTabBar()
         container.addView(homeRoot)
         container.addView(browseRoot)
         container.addView(remoteRoot)
         container.addView(inboxRoot)
         container.addView(settingsRoot)
         container.addView(debugRoot)
+        container.addView(transferRoot)
+        container.addView(guideRoot)
+        container.addView(tabBar, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM,
+        ))
         setContentView(container)
         switchUi(true)
         appendLog("G0 调试页就绪。先退出 SnapBridge，并确认相机已打开 Wi‑Fi。")
@@ -525,8 +587,8 @@ class MainActivity : Activity() {
         runOnUiThread {
             if (!isFinishing && !isDestroyed) {
                 statusText.text = message
-                homeStatusText?.text = message
                 remoteStatusText?.text = message
+                if (guideVisible) refreshGuideUi()
             }
         }
     }
@@ -534,6 +596,14 @@ class MainActivity : Activity() {
     private fun updateControls() {
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
+            if (guideVisible && client?.sessionOpen == true) {
+                showTab("camera")
+                return@runOnUiThread
+            }
+            if (homeVisible && client?.sessionOpen != true && !busy && !reconnecting && !pendingAutoReconnect && networkCallback == null) {
+                showTab("camera")
+                return@runOnUiThread
+            }
             btnManual.isEnabled = !busy && client == null && !reconnecting
             btnJoin.isEnabled = !busy && client == null && networkCallback == null && !reconnecting
             btnBrowse.isEnabled = !busy && client?.sessionOpen == true
@@ -571,7 +641,10 @@ class MainActivity : Activity() {
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             }
+            tabBar?.visibility = if (homeVisible) View.VISIBLE else View.GONE
             refreshHomeUi()
+            if (guideVisible) refreshGuideUi()
+            if (transferVisible) refreshTransferUi()
             if (browseVisible) refreshBrowseUi()
             if (remoteVisible) refreshRemoteControls()
             if (inboxVisible) refreshInboxUi()
@@ -596,10 +669,16 @@ class MainActivity : Activity() {
                 appendLog("$label 失败：${t.message ?: t.javaClass.simpleName}")
                 setStatus("$label 失败：${t.message ?: t.javaClass.simpleName}")
             } finally {
+                val resumeQueue = resumeQueueAfterConnect && client?.sessionOpen == true
+                resumeQueueAfterConnect = false
                 if (transferLock) releaseTransferWifiLock()
                 busy = false
                 updateControls()
                 maybeStartAutoReconnect()
+                if (resumeQueue) {
+                    val q = loadG1dQueue()
+                    if (q != null && q.index < q.items.size) runOnUiThread { if (!busy) runG1dCollect(30) }
+                }
                 if (remoteVisible && remotePendingCapture) {
                     remotePendingCapture = false
                     remoteRoot.postDelayed({
@@ -1565,6 +1644,11 @@ class MainActivity : Activity() {
                 appendLog("G1d 新队列：${items.size} 项未导入 ${if (gateTarget) "混合" else modeLabel}（${kindCounts.entries.joinToString(" / ") { "${it.key} ${it.value}" }}；最新优先），合计 ${"%.1f".format(Locale.US, items.sumOf { it.size } / 1048576.0)} MiB。")
             }
 
+            g1dPauseRequested = false
+            g1dCancelRequested = false
+            g1dUserPaused = false
+            runOnUiThread { openTransferPage() }
+
             val remainingBytes = items.subList(index, items.size).sumOf { it.size }
             val available = filesDir.usableSpace
             appendLog("G1d 空间预检：待收 ${items.size - index} 张 / $remainingBytes bytes；App 可用 $available bytes（保留 128 MiB 余量）")
@@ -1581,8 +1665,29 @@ class MainActivity : Activity() {
             var maxPssKb = currentPssKb()
             val startPssKb = maxPssKb
             appendLog("G1d 内存采样：起始 PSS ${if (startPssKb > 0) "$startPssKb KB（${"%.1f".format(Locale.US, startPssKb / 1024.0)} MiB）" else "不可用"}")
+            fun stopForPause(): Boolean {
+                if (!g1dPauseRequested) return false
+                saveG1dQueue(items, index)
+                if (g1dCancelRequested) {
+                    clearG1dStateFiles()
+                    clearG1dQueueFiles()
+                    g1dPauseRequested = false
+                    g1dCancelRequested = false
+                    g1dUserPaused = false
+                    appendLog("G1d 已取消：已保存的项保留；未完成队列已清空。")
+                    setStatus("G1d 已取消")
+                    runOnUiThread { if (transferVisible) switchUi(true) }
+                } else {
+                    g1dUserPaused = true
+                    appendLog("G1d 已暂停（用户）：${index + 1}/${items.size}；.part=${g1dPartFile.length()}；进度保留")
+                    setStatus("G1d 已暂停：进度已保留")
+                    runOnUiThread { if (transferVisible) refreshTransferUi() }
+                }
+                return true
+            }
             try {
                 while (index < items.size) {
+                    if (stopForPause()) return@runTask
                     val item = items[index]
                     if (g1LedgerLookupObject(item.handle, item.size, item.filename) != null ||
                         g1LedgerLookupName(item.filename, item.size) != null
@@ -1645,6 +1750,8 @@ class MainActivity : Activity() {
                                     lastLogAt = offset
                                 }
                                 setStatus("G1d 收新片：${index + 1}/${items.size} ${item.filename} $offset / ${item.size}")
+                                runOnUiThread { if (transferVisible) refreshTransferUi() }
+                                if (stopForPause()) return@runTask
                             }
                         }
                     } else {
@@ -1722,7 +1829,10 @@ class MainActivity : Activity() {
                 val memOk = maxPssKb in 1..(150L * 1024L)
                 appendLog("G1d 内存峰值 PSS：$maxPssKb KB（${if (maxPssKb > 0) "%.1f".format(Locale.US, maxPssKb / 1024.0) else "n/a"} MiB；起始 ${if (startPssKb > 0) "$startPssKb KB" else "n/a"}）；<150 MiB：" + if (maxPssKb <= 0) "未测" else if (memOk) "是" else "否")
                 setStatus("G1d 完成：下载 $completed 张；账本 $lc 项 / ${"%.1f".format(Locale.US, lb / 1048576.0)} MiB")
+                g1dUserPaused = false
+                runOnUiThread { if (transferVisible) switchUi(true) }
             } catch (t: Throwable) {
+                g1dUserPaused = true
                 appendLog("G1d 已暂停：队列 ${index + 1}/${items.size}（当前 ${items.getOrNull(index)?.filename ?: "?"}）；.part 与队列保留，重连后再点“G1d 收新片”续传。原因：${t.message ?: t.javaClass.simpleName}")
                 throw t
             }
@@ -2761,8 +2871,7 @@ class MainActivity : Activity() {
     // Formal home UI (v0.3 first usable slice)
     // ---------------------------------------------------------------------
 
-    private fun switchUi(home: Boolean) {
-        if (!::homeRoot.isInitialized || !::debugRoot.isInitialized) return
+    private fun hideAllPages() {
         browseThumbGeneration++
         val wasRemote = remoteVisible
         if (::remoteRoot.isInitialized) remoteRoot.visibility = View.GONE
@@ -2791,10 +2900,62 @@ class MainActivity : Activity() {
             browseGrid.removeAllViews()
         }
         browseVisible = false
-        homeRoot.visibility = if (home) View.VISIBLE else View.GONE
-        debugRoot.visibility = if (home) View.GONE else View.VISIBLE
-        homeVisible = home
-        if (home) homeRoot.scrollTo(0, 0)
+        if (::homeRoot.isInitialized) homeRoot.visibility = View.GONE
+        homeVisible = false
+        if (::transferRoot.isInitialized) transferRoot.visibility = View.GONE
+        transferVisible = false
+        if (::guideRoot.isInitialized) guideRoot.visibility = View.GONE
+        guideVisible = false
+        if (::debugRoot.isInitialized) debugRoot.visibility = View.GONE
+        tabBar?.visibility = View.GONE
+    }
+
+    private fun showTab(tab: String) {
+        if (!::homeRoot.isInitialized || !::guideRoot.isInitialized) return
+        hideAllPages()
+        when (tab) {
+            "camera" -> {
+                if (client?.sessionOpen == true) {
+                    homeRoot.visibility = View.VISIBLE
+                    homeVisible = true
+                    homeRoot.scrollTo(0, 0)
+                    tabBar?.visibility = View.VISIBLE
+                } else {
+                    guideRoot.visibility = View.VISIBLE
+                    guideVisible = true
+                }
+            }
+            "inbox" -> {
+                syncHistoryWithLedger()
+                inboxAll.clear()
+                inboxAll.addAll(readG1History())
+                inboxFilter = if (inboxLatestBatch().isNotEmpty()) "batch" else "all"
+                inboxShowCount = 24
+                inboxSelected.clear()
+                inboxRoot.visibility = View.VISIBLE
+                inboxVisible = true
+                updateInboxChips()
+                rebuildInboxList()
+                inboxListScroll?.scrollTo(0, 0)
+            }
+            "settings" -> {
+                if (!busy) syncHistoryWithLedger()
+                settingsRoot.visibility = View.VISIBLE
+                settingsVisible = true
+                refreshSettingsUi()
+            }
+        }
+        updateControls()
+    }
+
+    private fun switchUi(home: Boolean) {
+        if (!::homeRoot.isInitialized || !::debugRoot.isInitialized) return
+        if (home) {
+            showTab("camera")
+            return
+        }
+        hideAllPages()
+        debugRoot.visibility = View.VISIBLE
         updateControls()
     }
 
@@ -2865,192 +3026,470 @@ class MainActivity : Activity() {
             setOnClickListener { onClick() }
         }
 
-    private fun buildHomeUi(): ScrollView {
-        val ink = "#101113"
-        val muted = "#77766F"
-        val paper = "#F5F2EA"
+    private fun iconView(resId: Int, tint: String, sizeDp: Int = 22): ImageView =
+        ImageView(this).apply {
+            setImageResource(resId)
+            setColorFilter(Color.parseColor(tint))
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        }
+
+    private fun roundIconButton(
+        resId: Int,
+        tint: String,
+        bg: String,
+        border: String? = null,
+        sizeDp: Int = 42,
+        onClick: () -> Unit,
+    ): FrameLayout =
+        FrameLayout(this).apply {
+            background = roundedBg(bg, 100, border)
+            isClickable = true
+            setOnClickListener { onClick() }
+            addView(iconView(resId, tint, 21), FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+            layoutParams = LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp))
+        }
+
+    private fun textAction(label: String, color: String = "#3E4D2A", size: Float = 13f, onClick: () -> Unit): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = size
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor(color))
+            setPadding(dp(6), dp(6), dp(2), dp(6))
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    private fun pillLabel(label: String, bg: String, fg: String, size: Float = 11f): TextView =
+        TextView(this).apply {
+            text = label
+            textSize = size
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor(fg))
+            background = roundedBg(bg, 100)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+        }
+
+    private fun ovalBg(fill: String, ring: String? = null, ringDp: Int = 1): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor(fill))
+            if (ring != null) setStroke(dp(ringDp), Color.parseColor(ring))
+        }
+
+    private fun buildGuideUi(): ScrollView {
         val scroll = ScrollView(this).apply {
-            setBackgroundColor(Color.parseColor(paper))
+            setBackgroundColor(Color.parseColor("#101210"))
+            isFillViewport = true
+            visibility = View.GONE
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(20), dp(22), 0)
+        }
+        scroll.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        top.addView(ImageView(this).apply {
+            setImageResource(R.mipmap.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(26), dp(26))
+        })
+        top.addView(TextView(this).apply {
+            text = "回片"
+            textSize = 16f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F5F2EA"))
+            setPadding(dp(8), 0, 0, 0)
+        })
+        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        top.addView(TextView(this).apply {
+            text = "连接向导 · 1 / 3"
+            textSize = 11f
+            setTextColor(Color.parseColor("#AEB3A6"))
+            letterSpacing = 0.04f
+        })
+        col.addView(top)
+
+        col.addView(TextView(this).apply {
+            text = "把 Z 30\n连到手机上"
+            textSize = 38f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F7F5EE"))
+            setLineSpacing(0f, 0.95f)
+            setPadding(0, dp(22), 0, 0)
+        })
+        col.addView(TextView(this).apply {
+            text = "不用注册，也不用数据线。连接只发生在你的手机和相机之间。"
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#AEB3A6"))
+            setLineSpacing(dp(3).toFloat(), 1.0f)
+            setPadding(0, dp(12), 0, 0)
+        })
+        col.addView(ImageView(this).apply {
+            setImageResource(R.drawable.guide_illustration)
+            adjustViewBounds = true
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(0, dp(4), 0, 0)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val sheet = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                setColor(Color.parseColor("#F5F1E8"))
+                cornerRadii = floatArrayOf(
+                    dp(28).toFloat(), dp(28).toFloat(),
+                    dp(28).toFloat(), dp(28).toFloat(),
+                    0f, 0f, 0f, 0f,
+                )
+            }
+            setPadding(dp(22), dp(20), dp(22), dp(18))
+        }
+        col.addView(sheet, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(-2) })
+        sheet.addView(TextView(this).apply {
+            text = "按相机屏幕操作"
+            textSize = 22f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#101113"))
+        })
+
+        fun addStep(num: String, title: String, desc: String) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(12), 0, 0)
+            }
+            row.addView(TextView(this).apply {
+                text = num
+                textSize = 12f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor("#DDFB67"))
+                gravity = Gravity.CENTER
+                background = ovalBg("#101113")
+            }, LinearLayout.LayoutParams(dp(26), dp(26)))
+            val t = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), 0, 0, 0)
+            }
+            t.addView(TextView(this).apply {
+                text = title
+                textSize = 15f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor("#101113"))
+            })
+            t.addView(TextView(this).apply {
+                text = desc
+                textSize = 12.5f
+                setTextColor(Color.parseColor("#4D5545"))
+                setLineSpacing(dp(2).toFloat(), 1.0f)
+                setPadding(0, dp(3), 0, 0)
+            })
+            row.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            sheet.addView(row)
+        }
+        addStep("1", "打开相机 Wi‑Fi 连接", "设定菜单 → 连接至智能设备 → Wi‑Fi 连接 → 建立 Wi‑Fi 连接")
+        addStep("2", "用手机连接相机热点", "选择相机显示的 SSID，输入相机屏幕上的密码")
+        addStep("3", "回到这里，点“开始查找”", "我们会自动识别 Z 30，无需输入 IP 地址")
+
+        sheet.addView(TextView(this).apply {
+            text = "✓  不需要账号；照片不会上传到任何云端。"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#5D6454"))
+            setPadding(0, dp(14), 0, 0)
+        })
+        guideStatusText = TextView(this).apply {
+            text = "先让手机连上相机 Wi‑Fi，再点下方按钮。"
+            textSize = 12f
+            setTextColor(Color.parseColor("#4D5545"))
+            setPadding(0, dp(6), 0, 0)
+            maxLines = 3
+        }
+        sheet.addView(guideStatusText)
+        guideConnectBtn = homePrimaryButton("开始查找 Z 30 →") { connectManual() }.apply {
+            textSize = 16f
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        }
+        sheet.addView(guideConnectBtn)
+        guideHelpText = TextView(this).apply {
+            text = "没有看到相机 Wi‑Fi？  查看连接帮助"
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#5D6454"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+            isClickable = true
+            setOnClickListener { openSettingsPage() }
+        }
+        sheet.addView(guideHelpText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        col.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)))
+        return scroll
+    }
+
+    private fun buildTabBar(): LinearLayout {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F7F4EC"))
+            visibility = View.GONE
+        }
+        bar.addView(View(this).apply { setBackgroundColor(Color.parseColor("#E4DFD2")) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)))
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(7), dp(8), dp(8))
+        }
+        fun tabItem(resId: Int, label: String, active: Boolean, onClick: () -> Unit): LinearLayout {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                isClickable = true
+                setOnClickListener { onClick() }
+                setPadding(0, dp(4), 0, dp(2))
+            }
+            item.addView(iconView(resId, if (active) "#101113" else "#77766F", 23), LinearLayout.LayoutParams(dp(23), dp(23)))
+            item.addView(TextView(this).apply {
+                text = label
+                textSize = 11f
+                setTypeface(typeface, if (active) Typeface.BOLD else Typeface.NORMAL)
+                setTextColor(Color.parseColor(if (active) "#101113" else "#77766F"))
+                setPadding(0, dp(3), 0, 0)
+            })
+            if (active) {
+                item.addView(View(this).apply { background = ovalBg("#AFCB3F") }, LinearLayout.LayoutParams(dp(4), dp(4)).apply { topMargin = dp(3) })
+            } else {
+                item.addView(View(this), LinearLayout.LayoutParams(dp(4), dp(4)).apply { topMargin = dp(3) })
+            }
+            return item
+        }
+        row.addView(tabItem(R.drawable.ic_camera_tab, "相机", true) { showTab("camera") }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(tabItem(R.drawable.ic_inbox_tab, "收件箱", false) { openInboxPage() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(tabItem(R.drawable.ic_sliders, "设置", false) { openSettingsPage() }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bar.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return bar
+    }
+
+    private fun buildHomeUi(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(Color.parseColor("#F3F0E7"))
             isFillViewport = true
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(30))
+            setPadding(dp(18), dp(18), dp(18), dp(94))
         }
-        scroll.addView(col, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        scroll.addView(col, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
-        fun eyebrow(text: String): TextView = TextView(this).apply {
-            this.text = text
-            textSize = 11f
-            letterSpacing = 0.12f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#4D5545"))
-            setPadding(0, 0, 0, dp(4))
-        }
-        fun body(text: String, size: Float = 13f, color: String = "#4D5545"): TextView = TextView(this).apply {
-            this.text = text
-            textSize = size
-            setTextColor(Color.parseColor(color))
-            setLineSpacing(dp(2).toFloat(), 1.0f)
-        }
-
-        val topRow = LinearLayout(this).apply {
+        // Header: eyebrow + 相机 + round settings button
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        topRow.addView(TextView(this).apply {
-            text = "回片"
-            textSize = 23f
+        val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titleCol.addView(TextView(this).apply {
+            text = "NIKONLINK"
+            textSize = 10f
+            letterSpacing = 0.18f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(ink))
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        homeSettingsBtn = homeLinkButton("设置") { openSettingsPage() }
-        topRow.addView(homeSettingsBtn)
-        homeDebugBtn = homeLinkButton("调试页 →") { switchUi(false) }
-        topRow.addView(homeDebugBtn)
-        col.addView(topRow)
+            setTextColor(Color.parseColor("#5D6454"))
+        })
+        titleCol.addView(TextView(this).apply {
+            text = "相机"
+            textSize = 32f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#101113"))
+            setPadding(0, dp(0), 0, 0)
+        })
+        header.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        homeSettingsBtn = roundIconButton(R.drawable.ic_sliders, "#101113", "#FFFDF8", "#E2DCCF", 43) { openSettingsPage() }
+        header.addView(homeSettingsBtn)
+        col.addView(header)
 
-        col.addView(TextView(this).apply {
-            text = "Z 30 · 本地直连"
+        // Dark connected device card
+        val deviceCard = FrameLayout(this).apply {
+            background = roundedBg("#1B2119", 26, "#2B3327")
+            clipToOutline = true
+            setPadding(dp(20), dp(16), dp(20), dp(14))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(190)).apply { topMargin = dp(14) }
+        }
+        deviceCard.addView(View(this).apply { background = ovalBg("#222A1D", "#3D4A2E", 2) }, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(-48) })
+        deviceCard.addView(View(this).apply { background = ovalBg("#192015", "#DDFB67", 1) }, FrameLayout.LayoutParams(dp(108), dp(108), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(-28) })
+        deviceCard.addView(View(this).apply { background = ovalBg("#283220") }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.END or Gravity.CENTER_VERTICAL).apply { rightMargin = dp(2) })
+        val dc = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val dcTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        homeConnBadge = pillLabel("● 已连接", "#DDFB67", "#101113", 11.5f)
+        dcTop.addView(homeConnBadge)
+        dcTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        dcTop.addView(TextView(this).apply {
+            text = "相机 Wi‑Fi 直连  ›"
             textSize = 11f
-            letterSpacing = 0.12f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#3E4D2A"))
-            setPadding(0, dp(10), 0, 0)
+            setTextColor(Color.parseColor("#B7BDAE"))
         })
-        col.addView(TextView(this).apply {
-            text = "把刚拍的，\n收回来。"
-            textSize = 31f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(ink))
-            setLineSpacing(0f, 0.98f)
-            setPadding(0, dp(6), 0, 0)
-        })
-        col.addView(TextView(this).apply {
-            text = "无账号  ·  无云端  ·  断线可续"
-            textSize = 13f
-            setTextColor(Color.parseColor(muted))
-            setPadding(0, dp(8), 0, dp(14))
-        })
-
-        // Connection card
-        val connCard = homeCard().apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(2) }
-        }
-        homeConnBadge = TextView(this).apply {
-            text = "● 未连接"
-            textSize = 12f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(muted))
-        }
-        connCard.addView(homeConnBadge)
+        dc.addView(dcTop)
         homeDeviceText = TextView(this).apply {
-            text = "连接 Z 30"
-            textSize = 21f
+            text = "Z 30"
+            textSize = 46f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(ink))
+            setTextColor(Color.parseColor("#F7F4EA"))
             setPadding(0, dp(8), 0, 0)
+            includeFontPadding = false
         }
-        connCard.addView(homeDeviceText)
+        dc.addView(homeDeviceText)
         homeStatusText = TextView(this).apply {
-            text = "未连接"
-            textSize = 13f
-            setTextColor(Color.parseColor("#4D5545"))
-            maxLines = 4
-            setPadding(0, dp(5), 0, 0)
+            text = "固件 — · 已为此相机保存连接"
+            textSize = 12f
+            setTextColor(Color.parseColor("#B7BDAE"))
+            maxLines = 2
+            setPadding(0, dp(7), 0, 0)
         }
-        connCard.addView(homeStatusText)
-        homeSteps = TextView(this).apply {
-            text = "1  相机开机，进入 Wi‑Fi 连接（AP 模式）\n2  手机 Wi‑Fi 选择相机热点\n3  回到这里点“连接 Z 30”\n\n相机热点没有互联网，手机提示“无网络”属正常。"
-            textSize = 13f
-            setTextColor(Color.parseColor("#4D5545"))
-            setLineSpacing(dp(3).toFloat(), 1.0f)
-            setPadding(0, dp(10), 0, 0)
+        dc.addView(homeStatusText)
+        dc.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+        val dcBottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
-        connCard.addView(homeSteps)
-        homeConnectBtn = homePrimaryButton("连接 Z 30") { connectManual() }
-        connCard.addView(homeConnectBtn)
-        homeDisconnectBtn = homeSecondaryButton("断开连接") { disconnectFromUi() }
-        connCard.addView(homeDisconnectBtn)
-        col.addView(connCard)
+        dcBottom.addView(TextView(this).apply {
+            text = "●  Wi‑Fi 直连 · 本地传输"
+            textSize = 11f
+            setTextColor(Color.parseColor("#AEB3A6"))
+        })
+        dcBottom.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        homeDisconnectLink = textAction("断开", "#C7CCBE", 11.5f) { disconnectFromUi() }
+        dcBottom.addView(homeDisconnectLink)
+        dc.addView(dcBottom)
+        deviceCard.addView(dc, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        col.addView(deviceCard)
 
         // New content card
-        val newCard = homeCard().apply {
+        val newCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg("#FFFDF8", 26)
+            setPadding(dp(18), dp(16), dp(18), dp(16))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
         }
-        newCard.addView(eyebrow("新片"))
-        homeNewTitle = TextView(this).apply {
-            text = "连接后核对新片"
-            textSize = 22f
+        val newTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        homeNewEyebrow = TextView(this).apply {
+            text = "● 新片到了"
+            textSize = 11.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(ink))
+            setTextColor(Color.parseColor("#4D6B24"))
+        }
+        newTop.addView(homeNewEyebrow)
+        newTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        homeRefreshLink = textAction("刷新", "#5D6454", 11.5f) { refreshHomeNew() }
+        newTop.addView(homeRefreshLink)
+        newCard.addView(newTop)
+        homeNewTitle = TextView(this).apply {
+            text = "正在核对新片…"
+            textSize = 27f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#101113"))
+            setPadding(0, dp(2), 0, 0)
         }
         newCard.addView(homeNewTitle)
         homeNewSub = TextView(this).apply {
-            text = "只统计账本里没有、相机当前仍存在的文件。"
+            text = "读取相机目录中…"
             textSize = 13f
-            setTextColor(Color.parseColor(muted))
-            setLineSpacing(dp(2).toFloat(), 1.0f)
-            setPadding(0, dp(6), 0, 0)
+            setTextColor(Color.parseColor("#4D5545"))
+            setPadding(0, dp(4), 0, 0)
         }
         newCard.addView(homeNewSub)
-        homeCollectBtn = homePrimaryButton("收新片（最新 30 张 JPEG）") { runG1dCollect(30) }
-        newCard.addView(homeCollectBtn)
-        homeRefreshBtn = homeSecondaryButton("刷新新片") { refreshHomeNew() }
-        newCard.addView(homeRefreshBtn)
-        homeBrowseBtn = homeSecondaryButton("浏览相机 / 选片 →") { openBrowsePage() }
-        newCard.addView(homeBrowseBtn)
+        homeNewNote = TextView(this).apply {
+            text = "视频与 RAW 默认不勾选；本次收最新 30 张 JPEG。"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#77766F"))
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(0, dp(4), 0, 0)
+        }
+        newCard.addView(homeNewNote)
+        val actions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        homeCollectBtn = homePrimaryButton("收新片  ↓") { runG1dCollect(30) }.apply {
+            textSize = 15f
+            setPadding(dp(18), dp(11), dp(18), dp(11))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(46))
+        }
+        actions.addView(homeCollectBtn)
+        homeBrowseLink = textAction("浏览相机 →", "#101113", 13f) { openBrowsePage() }
+        actions.addView(homeBrowseLink, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = dp(8) })
+        newCard.addView(actions)
         col.addView(newCard)
 
-        // Remote capture entry
-        val remoteCard = homeCard().apply {
+        // Two square entries: remote (dark) + browse (paper)
+        val entries = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
         }
-        remoteCard.addView(eyebrow("遥控拍摄"))
-        remoteCard.addView(TextView(this).apply {
-            text = "看着屏幕，按下快门。"
-            textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(ink))
-        })
-        remoteCard.addView(body("实时取景、拍照与曝光读数；相机需在 P/A/S/M 照片模式。").apply { setPadding(0, dp(6), 0, 0) })
-        homeRemoteBtn = homeSecondaryButton("打开遥控拍摄 →") { openRemotePage() }
-        remoteCard.addView(homeRemoteBtn)
-        col.addView(remoteCard)
-
-        // Imported / ledger card
-        val libCard = homeCard().apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        fun entryCard(dark: Boolean, iconRes: Int, title: String, sub: String, onClick: () -> Unit): LinearLayout {
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = roundedBg(if (dark) "#161B14" else "#ECE7DC", 24)
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                isClickable = true
+                setOnClickListener { onClick() }
+                layoutParams = LinearLayout.LayoutParams(0, dp(150), 1f)
+            }
+            val top = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val iconBox = FrameLayout(this).apply {
+                background = roundedBg(if (dark) "#DDFB67" else "#FFFDF8", 100)
+                addView(iconView(iconRes, "#101113", 21), FrameLayout.LayoutParams(dp(21), dp(21), Gravity.CENTER))
+            }
+            top.addView(iconBox, LinearLayout.LayoutParams(dp(40), dp(40)))
+            top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+            top.addView(iconView(R.drawable.ic_chevron_right, if (dark) "#8E9585" else "#5D6454", 18))
+            card.addView(top, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            card.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
+            card.addView(TextView(this).apply {
+                text = title
+                textSize = 18f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor(if (dark) "#F7F4EA" else "#101113"))
+            })
+            card.addView(TextView(this).apply {
+                text = sub
+                textSize = 10.5f
+                setTextColor(Color.parseColor(if (dark) "#B7BDAE" else "#5D6454"))
+                setPadding(0, dp(3), 0, 0)
+            })
+            return card
         }
-        libCard.addView(eyebrow("已导入"))
-        homeLedgerText = TextView(this).apply {
-            text = "已导入 0 项"
-            textSize = 22f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(ink))
-        }
-        libCard.addView(homeLedgerText)
-        libCard.addView(body("JPEG 在 Pictures/NikonLink；NEF 在 App 收件箱；视频在 Movies/NikonLink。清理本地副本不会影响系统相册里的原片。").apply { setPadding(0, dp(6), 0, 0) })
-        homeInboxBtn = homeSecondaryButton("查看收件箱 / 最近下载 →") { openInboxPage() }
-        libCard.addView(homeInboxBtn)
-        col.addView(libCard)
+        val rc = entryCard(true, R.drawable.ic_target, "遥控拍摄", "实时取景 · 拍照 · 曝光读数") { openRemotePage() }
+        homeRemoteCard = rc
+        entries.addView(rc)
+        entries.addView(View(this), LinearLayout.LayoutParams(dp(10), 1))
+        val bc = entryCard(false, R.drawable.ic_gallery, "浏览相机", "按日期选片 · 原片下载") { openBrowsePage() }
+        homeBrowseCard = bc
+        entries.addView(bc)
+        col.addView(entries)
 
-        // Advanced / debug entry
-        val advCard = homeCard().apply {
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        // Last receive summary
+        val lastRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(12), dp(2), 0)
         }
-        advCard.addView(eyebrow("高级"))
-        advCard.addView(body("浏览与选片、遥控拍摄、NEF / 视频、续传与诊断工具当前在调试页。正式 UI 的选片页与遥控页会在下一版接入。"))
-        advCard.addView(homeSecondaryButton("打开调试页 →") { switchUi(false) })
-        col.addView(advCard)
-
-        col.addView(TextView(this).apply {
-            text = "回片 · 个人自用版 · 本地数据"
-            textSize = 11f
-            setTextColor(Color.parseColor(muted))
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(18), 0, 0)
-        })
+        homeLastReceiveText = TextView(this).apply {
+            text = "上次接收  —"
+            textSize = 11.5f
+            setTextColor(Color.parseColor("#5D6454"))
+        }
+        lastRow.addView(homeLastReceiveText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        homeViewHistoryBtn = textAction("查看记录 →", "#3E4D2A", 11.5f) { openInboxPage() }
+        lastRow.addView(homeViewHistoryBtn)
+        col.addView(lastRow)
         return scroll
     }
 
@@ -3060,78 +3499,108 @@ class MainActivity : Activity() {
         else -> "$bytes B"
     }
 
+    private fun refreshGuideUi() {
+        if (!guideVisible || isFinishing || isDestroyed) return
+        val connected = client?.sessionOpen == true
+        val connecting = busy && !connected
+        guideConnectBtn?.isEnabled = !busy && !reconnecting
+        guideConnectBtn?.alpha = if (!busy && !reconnecting) 1f else 0.5f
+        guideConnectBtn?.text = when {
+            reconnecting -> "正在等待相机 Wi‑Fi…"
+            connecting -> "正在查找 Z 30…"
+            else -> "开始查找 Z 30 →"
+        }
+        val st = statusText.text?.toString().orEmpty().trim()
+        val failed = !busy && !reconnecting && (st.contains("失败") || st.contains("超时") || st.contains("没有") || st.contains("错误"))
+        guideStatusText?.text = when {
+            reconnecting -> "连接断开，正在自动重连…"
+            connecting -> st.takeIf { it.isNotBlank() } ?: "正在查找相机，请保持手机 Wi‑Fi 连接相机热点…"
+            failed -> st
+            else -> "先让手机连上相机 Wi‑Fi，再点下方按钮。"
+        }
+        guideStatusText?.setTextColor(Color.parseColor(if (failed) "#9A4A1C" else "#4D5545"))
+    }
+
+    private fun lastReceiveSummary(): String {
+        val entries = readG1History()
+        if (entries.isEmpty()) return "上次接收  —"
+        val latest = entries.maxByOrNull { it.ts } ?: return "上次接收  —"
+        if (latest.ts <= 0) return "上次接收  此前导入"
+        val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.US)
+        val timeFmt = SimpleDateFormat("HH:mm", Locale.US)
+        val whenText = if (dayFmt.format(Date(latest.ts)) == dayFmt.format(Date())) {
+            "今天 ${timeFmt.format(Date(latest.ts))}"
+        } else {
+            SimpleDateFormat("MM-dd HH:mm", Locale.US).format(Date(latest.ts))
+        }
+        val batch = entries.count { it.ts > 0 && Math.abs(it.ts - latest.ts) <= 120_000L }
+        return "上次接收  $whenText · ${batch.coerceAtLeast(1)} 项"
+    }
+
     private fun refreshHomeUi() {
         if (!homeVisible || isFinishing || isDestroyed) return
         val c = client
         val connected = c?.sessionOpen == true
-        val device = c?.cameraName?.takeIf { it.isNotBlank() } ?: "Z 30"
-        val badge = homeConnBadge
-        badge?.text = when {
-            reconnecting -> "● 重连中"
-            connected -> "● 已连接"
-            else -> "● 未连接"
-        }
-        badge?.setTextColor(Color.parseColor(when {
-            reconnecting -> "#8A5A13"
-            connected -> "#4D6B24"
-            else -> "#77766F"
-        }))
-        homeDeviceText?.text = if (connected) "已连接 · $device" else "连接 Z 30"
-        val connecting = busy && !connected && !reconnecting
-        homeSteps?.visibility = if (connected) View.GONE else View.VISIBLE
-        homeConnectBtn?.visibility = if (connected) View.GONE else View.VISIBLE
-        homeConnectBtn?.isEnabled = !busy && !reconnecting
-        homeConnectBtn?.text = when {
-            reconnecting -> "自动重连中…"
-            connecting -> "正在连接…"
-            else -> "连接 Z 30"
-        }
-        homeDisconnectBtn?.visibility = if (connected) View.VISIBLE else View.GONE
-        homeDisconnectBtn?.isEnabled = !busy
-        val st = statusText.text?.toString() ?: "未连接"
-        homeStatusText?.text = when {
-            reconnecting -> "连接断开，正在自动重连…"
-            connecting -> "正在连接 Z 30…"
-            connected && st.startsWith("已连接") -> "连接正常，可以开始收新片。"
-            else -> st
-        }
+        val di = c?.deviceInfo
+        val model = di?.model?.trim()?.takeIf { it.isNotBlank() } ?: "Z 30"
+        homeDeviceText?.text = model
+        val fw = di?.deviceVersion?.trim()?.takeIf { it.isNotBlank() }
+        homeStatusText?.text = if (fw != null) "固件 $fw · 已为此相机保存连接" else "已为此相机保存连接 · 本地传输"
+        homeDisconnectLink?.isEnabled = !busy
+        homeDisconnectLink?.alpha = if (busy) 0.45f else 1f
+
         val jc = homeJpegNew
+        val nc = homeNefNew
+        val vc = homeVideoNew
         val pendingQ = loadG1dQueue()?.takeIf { it.index < it.items.size }
         val hasPendingQueue = pendingQ != null
+        val scanning = homeScanning || jc < 0
+        val totalNew = jc.coerceAtLeast(0) + nc.coerceAtLeast(0) + vc.coerceAtLeast(0)
+        homeNewEyebrow?.text = when {
+            hasPendingQueue -> "● 继续接收"
+            scanning -> "● 正在核对"
+            totalNew > 0 -> "● 新片到了"
+            else -> "● 已是最新"
+        }
         homeNewTitle?.text = when {
-            !connected -> "连接后核对新片"
             hasPendingQueue -> "有未完成队列"
-            homeScanning -> "正在核对新片…"
-            jc < 0 -> "新片待核对"
-            jc == 0 -> "没有新 JPEG"
-            else -> "新片 $jc 张 JPEG"
+            scanning -> "正在核对新片…"
+            totalNew == 0 -> "没有新片"
+            else -> "$totalNew 项新内容"
         }
         homeNewSub?.text = when {
-            !connected -> "只统计账本里没有、相机当前仍存在的文件。"
-            hasPendingQueue && pendingQ != null -> "队列 ${pendingQ.index}/${pendingQ.items.size} 已处理；点“继续未完成队列”，或重连后会自动续传。"
-            homeScanning || jc < 0 -> "正在读取相机目录（约 10–20 秒）…"
-            else -> "JPEG ${homeJpegNew} 张 / ${fmtSize(homeJpegNewBytes)} · NEF ${homeNefNew} 张 · 视频 ${homeVideoNew} 个${if (homeVideoNew > 0) " / ${fmtSize(homeVideoNewBytes)}" else ""}\n本版先收最新 30 张 JPEG；NEF / 视频见调试页。"
+            hasPendingQueue && pendingQ != null -> "已处理 ${pendingQ.index}/${pendingQ.items.size} 项 · 剩 ${pendingQ.items.size - pendingQ.index} 项"
+            scanning -> "正在读取相机目录（约 10–20 秒）…"
+            totalNew == 0 -> "相机里没有尚未导入的内容"
+            else -> "${jc.coerceAtLeast(0)} JPEG · ${nc.coerceAtLeast(0)} RAW · ${vc.coerceAtLeast(0)} 视频"
         }
+        homeNewNote?.text = when {
+            hasPendingQueue -> "已保存的项不会重下；重连后会自动续传。"
+            scanning -> "只统计账本里没有、相机上仍存在的文件。"
+            totalNew == 0 -> "可以去选片页按日期浏览相机里已有的照片。"
+            vc > 0 -> "视频与 RAW 默认不勾选；视频仅在确认后接收。"
+            else -> "视频与 RAW 默认不勾选；本次收最新 30 张 JPEG。"
+        }
+
         val idleConnected = connected && !busy && !reconnecting
-        homeCollectBtn?.isEnabled = idleConnected && (hasPendingQueue || jc != 0)
+        homeCollectBtn?.isEnabled = idleConnected && (hasPendingQueue || jc > 0)
         homeCollectBtn?.text = when {
-            hasPendingQueue -> "继续未完成队列"
-            busy && connected && !homeScanning -> "正在处理，请稍候…"
-            else -> "收新片（最新 30 张 JPEG）"
+            hasPendingQueue -> "继续队列  ↓"
+            busy && connected && !homeScanning -> "正在处理…"
+            else -> "收新片  ↓"
         }
-        homeRefreshBtn?.isEnabled = idleConnected
-        homeBrowseBtn?.isEnabled = idleConnected && homeScanItems.isNotEmpty() && !hasPendingQueue
-        homeRemoteBtn?.isEnabled = idleConnected && !hasPendingQueue
-        homeInboxBtn?.isEnabled = !busy
-        homeDebugBtn?.isEnabled = true
-        homeConnectBtn?.alpha = if (homeConnectBtn?.isEnabled == true) 1f else 0.5f
         homeCollectBtn?.alpha = if (homeCollectBtn?.isEnabled == true) 1f else 0.45f
-        homeRefreshBtn?.alpha = if (homeRefreshBtn?.isEnabled == true) 1f else 0.45f
-        homeBrowseBtn?.alpha = if (homeBrowseBtn?.isEnabled == true) 1f else 0.45f
-        homeRemoteBtn?.alpha = if (homeRemoteBtn?.isEnabled == true) 1f else 0.45f
-        homeInboxBtn?.alpha = if (homeInboxBtn?.isEnabled == true) 1f else 0.45f
-        val (lc, lb) = g1LedgerTotals()
-        homeLedgerText?.text = "已导入 $lc 项 · ${fmtSize(lb)}"
+        homeRefreshLink?.isEnabled = idleConnected && !homeScanning
+        homeRefreshLink?.alpha = if (homeRefreshLink?.isEnabled == true) 1f else 0.45f
+        homeBrowseLink?.isEnabled = idleConnected && homeScanItems.isNotEmpty() && !hasPendingQueue
+        homeBrowseLink?.alpha = if (homeBrowseLink?.isEnabled == true) 1f else 0.45f
+        homeRemoteCard?.isEnabled = idleConnected && !hasPendingQueue
+        homeRemoteCard?.alpha = if (homeRemoteCard?.isEnabled == true) 1f else 0.5f
+        homeBrowseCard?.isEnabled = idleConnected && homeScanItems.isNotEmpty() && !hasPendingQueue
+        homeBrowseCard?.alpha = if (homeBrowseCard?.isEnabled == true) 1f else 0.5f
+        homeViewHistoryBtn?.isEnabled = !busy
+        homeViewHistoryBtn?.alpha = if (busy) 0.45f else 1f
+        homeLastReceiveText?.text = lastReceiveSummary()
     }
 
     private fun refreshHomeNew() {
@@ -3180,49 +3649,110 @@ class MainActivity : Activity() {
     // Selection page (v0.4 first slice): browse cached scan, filter, multi-select.
     // ---------------------------------------------------------------------
 
+    private data class BrowseEntry(val key: String, val items: List<ObjectInfo>)
+
+    private fun captureDayKey(info: ObjectInfo): String {
+        val s = info.captureDate.take(8)
+        return if (s.length == 8 && s.all { it.isDigit() }) s else ""
+    }
+
+    private fun formatBrowseDay(key: String): String {
+        if (key.length != 8) return "日期未知"
+        val y = key.substring(0, 4).toIntOrNull() ?: return "日期未知"
+        val m = key.substring(4, 6).toIntOrNull() ?: return "日期未知"
+        val d = key.substring(6, 8).toIntOrNull() ?: return "日期未知"
+        val date = java.util.Calendar.getInstance().apply { set(y, m - 1, d, 0, 0, 0); set(java.util.Calendar.MILLISECOND, 0) }
+        val today = java.util.Calendar.getInstance()
+        val yesterday = (today.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+        fun sameDay(a: java.util.Calendar, b: java.util.Calendar): Boolean =
+            a.get(java.util.Calendar.YEAR) == b.get(java.util.Calendar.YEAR) &&
+                a.get(java.util.Calendar.DAY_OF_YEAR) == b.get(java.util.Calendar.DAY_OF_YEAR)
+        return when {
+            sameDay(date, today) -> "$m 月 $d 日 · 今天"
+            sameDay(date, yesterday) -> "$m 月 $d 日 · 昨天"
+            date.get(java.util.Calendar.YEAR) == today.get(java.util.Calendar.YEAR) -> "$m 月 $d 日"
+            else -> "${y} 年 $m 月 $d 日"
+        }
+    }
+
+    private fun makeBrowseEntries(items: List<ObjectInfo>): List<BrowseEntry> =
+        items.groupBy { it.filename.substringBeforeLast('.').lowercase(Locale.US) }.values.map { g ->
+            val sorted = g.sortedBy {
+                when (it.kind()) {
+                    "JPEG" -> 0
+                    "NEF" -> 1
+                    "VIDEO" -> 2
+                    else -> 3
+                }
+            }
+            BrowseEntry(sorted.first().filename.substringBeforeLast('.'), sorted)
+        }
+
+    private fun browseEntryPrimary(entry: BrowseEntry): ObjectInfo =
+        entry.items.firstOrNull { it.kind() == "JPEG" } ?: entry.items.first()
+
+    private fun browseEntryLabel(entry: BrowseEntry): String {
+        val hasJpeg = entry.items.any { it.kind() == "JPEG" }
+        val hasNef = entry.items.any { it.kind() == "NEF" }
+        return when {
+            hasJpeg && hasNef -> "JPEG + RAW"
+            hasNef -> "RAW"
+            entry.items.any { it.kind() == "VIDEO" } -> "MOV"
+            hasJpeg -> "JPEG"
+            else -> "FILE"
+        }
+    }
+
     private fun buildBrowseUi(): LinearLayout {
         val ink = Color.parseColor("#101113")
         val muted = Color.parseColor("#77766F")
-        val paper = Color.parseColor("#F5F2EA")
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(paper)
+            setBackgroundColor(Color.parseColor("#F3F0E7"))
             visibility = View.GONE
         }
 
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), 0)
-        }
-        val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), 0)
         }
-        topRow.addView(homeLinkButton("← 返回") { switchUi(true) })
-        topRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        browseStatusText = TextView(this).apply {
-            text = "● 未连接"
-            textSize = 11f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(muted)
-        }
-        topRow.addView(browseStatusText)
-        header.addView(topRow)
+        header.addView(roundIconButton(R.drawable.ic_back, "#101113", "#FFFDF8", "#E2DCCF", 40) { switchUi(true) })
         header.addView(TextView(this).apply {
-            text = "选片"
-            textSize = 27f
+            text = "相机照片"
+            textSize = 23f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(ink)
-            setPadding(0, dp(6), 0, 0)
-        })
-        browseSummary = TextView(this).apply {
-            text = "相机里 0 项 · 新片 0 项"
-            textSize = 13f
-            setTextColor(muted)
-            setPadding(0, dp(4), 0, dp(4))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        browseClearText = textAction("清空", "#5D6454", 12.5f) {
+            if (!busy) {
+                browseSelected.clear()
+                rebuildBrowseList()
+            }
         }
-        header.addView(browseSummary)
+        header.addView(browseClearText)
         root.addView(header)
+
+        val summaryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(4), dp(20), dp(4))
+        }
+        browseSummary = TextView(this).apply {
+            text = "Z 30 · 0 项"
+            textSize = 12f
+            setTextColor(Color.parseColor("#5D6454"))
+        }
+        summaryRow.addView(browseSummary, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        browseSelectedTop = TextView(this).apply {
+            text = "已选 0 项"
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3E4D2A"))
+        }
+        summaryRow.addView(browseSelectedTop)
+        root.addView(summaryRow)
 
         val chipScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -3231,15 +3761,15 @@ class MainActivity : Activity() {
         val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for ((key, label) in listOf("new" to "新片", "all" to "全部", "photo" to "照片", "video" to "视频", "raw" to "RAW")) {
             val chip = TextView(this).apply {
-                text = label
-                textSize = 13f
+                text = if (key == "new") "新片 0" else label
+                textSize = 12.5f
                 setTypeface(typeface, Typeface.BOLD)
                 gravity = Gravity.CENTER
-                setPadding(dp(13), dp(7), dp(13), dp(7))
+                setPadding(dp(14), dp(8), dp(14), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { rightMargin = dp(8) }
+                ).apply { rightMargin = dp(7) }
                 setOnClickListener { applyBrowseFilter(key) }
             }
             browseChips[key] = chip
@@ -3252,42 +3782,76 @@ class MainActivity : Activity() {
         browseGridScroll = listScroll
         browseGrid = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(2), dp(12), dp(8))
+            setPadding(dp(14), dp(2), dp(14), dp(8))
         }
         listScroll.addView(browseGrid, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(listScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundedBg("#FFFDF8", 0)
-            setPadding(dp(16), dp(10), dp(16), dp(12))
+        browseMoreBtn = Button(this).apply {
+            text = "显示更多"
+            isAllCaps = false
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3E4D2A"))
+            background = null
+            minHeight = 0
+            minimumHeight = 0
+            stateListAnimator = null
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setOnClickListener { loadMoreBrowse() }
         }
+
+        val bottomWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(14), dp(4), dp(14), dp(14))
+        }
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg("#101113", 28)
+            setPadding(dp(16), dp(12), dp(12), dp(12))
+        }
+        val bottomText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         browseSelText = TextView(this).apply {
             text = "已选 0 项"
-            textSize = 13f
+            textSize = 15.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(ink)
-            setPadding(0, 0, 0, dp(2))
+            setTextColor(Color.parseColor("#F7F4EA"))
         }
-        bottom.addView(browseSelText)
-        val btnRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        browseMoreBtn = homeSecondaryButton("加载更多") { loadMoreBrowse() }
-        browseMoreBtn.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = dp(8) }
-        btnRow.addView(browseMoreBtn)
-        browseRecvBtn = homePrimaryButton("接收所选") { receiveBrowseSelection() }
-        browseRecvBtn.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.7f)
-        btnRow.addView(browseRecvBtn)
-        bottom.addView(btnRow)
-        root.addView(bottom)
+        bottomText.addView(browseSelText)
+        browseSelDetail = TextView(this).apply {
+            text = "点选照片，或直接接收新片"
+            textSize = 10f
+            setTextColor(Color.parseColor("#AEB3A6"))
+            maxLines = 2
+            setPadding(0, dp(3), 0, 0)
+        }
+        bottomText.addView(browseSelDetail)
+        bottom.addView(bottomText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        browseRecvBtn = homePrimaryButton("接收所选  →") { receiveBrowseSelection() }.apply {
+            textSize = 14f
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44))
+        }
+        bottom.addView(browseRecvBtn)
+        bottomWrap.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(bottomWrap)
 
         updateBrowseChips()
         return root
     }
 
     private fun updateBrowseChips() {
+        val labels = mapOf("new" to "新片 ${homeNewHandles.size}", "all" to "全部", "photo" to "照片", "video" to "视频", "raw" to "RAW")
         for ((key, chip) in browseChips) {
             val selected = key == browseFilter
-            chip.background = roundedBg(if (selected) "#101113" else "#ECE7DC", 14)
+            chip.text = labels[key] ?: key
+            chip.background = if (selected) {
+                roundedBg("#101113", 100)
+            } else {
+                roundedBg("#F7F4EC", 100, "#DCD6C8")
+            }
             chip.setTextColor(Color.parseColor(if (selected) "#FFFDF8" else "#4D5545"))
         }
     }
@@ -3313,133 +3877,159 @@ class MainActivity : Activity() {
 
     private fun rebuildBrowseList() {
         browseFiltered = browseFilteredItems()
+        browseEntries = makeBrowseEntries(browseFiltered)
         browseGrid.removeAllViews()
         browseCellRoots.clear()
         browseCellBadges.clear()
         browseImageViews.clear()
-        val shown = browseFiltered.take(browseShowCount)
+        val shown = browseEntries.take(browseShowCount)
+        val shownItems = shown.flatMap { it.items }
         var i = 0
         while (i < shown.size) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { bottomMargin = dp(6) }
-            }
-            var added = 0
-            while (added < 3 && i < shown.size) {
-                val cell = buildBrowseCell(shown[i])
-                row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    if (added < 2) rightMargin = dp(6)
-                })
-                added++
+            val dayKey = captureDayKey(shown[i].items.first())
+            val dayEntries = ArrayList<BrowseEntry>()
+            while (i < shown.size && captureDayKey(shown[i].items.first()) == dayKey) {
+                dayEntries.add(shown[i])
                 i++
             }
-            while (added < 3) {
-                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-                added++
+            val head = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), dp(8), dp(4), dp(8))
             }
-            browseGrid.addView(row)
+            head.addView(TextView(this).apply {
+                text = formatBrowseDay(dayKey)
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor("#101113"))
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val newOnDay = dayEntries.count { e -> e.items.any { it.handle in homeNewHandles } }
+            if (newOnDay > 0) {
+                head.addView(TextView(this).apply {
+                    text = "新片 $newOnDay 项"
+                    textSize = 10.5f
+                    setTextColor(Color.parseColor("#5D6454"))
+                })
+            }
+            browseGrid.addView(head, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+            var j = 0
+            while (j < dayEntries.size) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
+                }
+                var added = 0
+                while (added < 3 && j < dayEntries.size) {
+                    val cell = buildBrowseCell(dayEntries[j])
+                    row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        if (added < 2) rightMargin = dp(8)
+                    })
+                    added++
+                    j++
+                }
+                while (added < 3) {
+                    row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f).apply { if (added < 2) rightMargin = dp(8) })
+                    added++
+                }
+                browseGrid.addView(row)
+            }
         }
-        if (browseFiltered.size > shown.size) {
+        if (browseEntries.size > shown.size) {
             browseMoreBtn.visibility = View.VISIBLE
-            browseMoreBtn.text = "更多（${browseFiltered.size - shown.size} 项）"
+            browseMoreBtn.text = "显示更多（剩余 ${browseEntries.size - shown.size} 组）"
             browseMoreBtn.isEnabled = true
+            browseGrid.addView(browseMoreBtn)
         } else {
             browseMoreBtn.visibility = View.GONE
         }
-        startBrowseThumbLoader(shown)
+        startBrowseThumbLoader(shownItems)
         refreshBrowseUi()
     }
 
-    private fun buildBrowseCell(info: ObjectInfo): LinearLayout {
-        val handle = info.handle
-        val selected = handle in browseSelected
-        val isNew = handle in homeNewHandles
-        val cell = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(5), dp(6), dp(7))
-            background = roundedBg(if (selected) "#F4F8DF" else "#FFFDF8", 16, if (selected) "#8FA51F" else "#E6E0D2")
+    private fun buildBrowseCell(entry: BrowseEntry): FrameLayout {
+        val primary = browseEntryPrimary(entry)
+        val isNew = entry.items.any { it.handle in homeNewHandles }
+        val selected = entry.items.all { it.handle in browseSelected }
+        val cell = FrameLayout(this).apply {
+            background = roundedBg(if (selected) "#DDFB67" else "#F3F0E7", 21)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             isClickable = isNew
-            if (isNew) setOnClickListener { toggleBrowseSelection(info) }
+            if (isNew) setOnClickListener { toggleBrowseEntry(entry) }
         }
-        browseCellRoots[handle] = cell
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val kind = info.kind()
-        val (tag, tagBg, tagFg) = when (kind) {
-            "JPEG" -> Triple("JPG", "#DDFB67", "#101113")
-            "NEF" -> Triple("NEF", "#E9D7A8", "#4D3A12")
-            "VIDEO" -> Triple("▶", "#2B2E2A", "#FFFDF8")
-            else -> Triple("?", "#ECE7DC", "#4D5545")
-        }
-        top.addView(TextView(this).apply {
-            text = tag
-            textSize = 9f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(tagFg))
-            background = roundedBg(tagBg, 6)
-            setPadding(dp(5), dp(2), dp(5), dp(2))
-        })
-        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        val selBadge = TextView(this).apply {
-            text = if (selected) "●" else "○"
-            textSize = 16f
-            setTextColor(Color.parseColor(if (selected) "#3E4D2A" else "#9B988E"))
-            visibility = if (isNew) View.VISIBLE else View.GONE
-        }
-        browseCellBadges[handle] = selBadge
-        top.addView(selBadge)
-        cell.addView(top)
-
         val iv = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.parseColor(if (kind == "VIDEO") "#2B2E2A" else "#ECE7DC"))
-            contentDescription = info.filename
+            background = roundedBg(if (primary.kind() == "VIDEO") "#2B2E2A" else "#DDD8CB", 17)
+            clipToOutline = true
+            contentDescription = primary.filename
         }
-        browseImageViews[handle] = iv
-        cell.addView(iv, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(88)).apply { topMargin = dp(4) })
-        browseThumbs[handle]?.let { iv.setImageBitmap(it) }
+        cell.addView(iv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(112)))
+        entry.items.forEach { item ->
+            browseImageViews[item.handle] = iv
+            browseThumbs[item.handle]?.let { bmp -> if (browseThumbs[primary.handle] == null || item.handle == primary.handle) iv.setImageBitmap(bmp) }
+        }
+        browseCellRoots[primary.handle] = cell
+
+        if (isNew) {
+            val badge = TextView(this).apply {
+                text = if (selected) "✓" else ""
+                textSize = 14f
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.CENTER
+                setTextColor(Color.parseColor("#101113"))
+                background = if (selected) ovalBg("#DDFB67") else ovalBg("#66000000", "#FFFDF8", 1)
+            }
+            browseCellBadges[primary.handle] = badge
+            cell.addView(badge, FrameLayout.LayoutParams(dp(27), dp(27), Gravity.TOP or Gravity.END).apply {
+                topMargin = dp(7)
+                rightMargin = dp(7)
+            })
+        }
+
+        if (entry.items.any { it.kind() == "VIDEO" }) {
+            cell.addView(TextView(this).apply {
+                text = "▶"
+                textSize = 14f
+                setTextColor(Color.parseColor("#FFFDF8"))
+                gravity = Gravity.CENTER
+                background = ovalBg("#66000000", "#FFFDF8", 1)
+            }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER).apply { })
+        }
 
         cell.addView(TextView(this).apply {
-            text = info.filename
-            textSize = 10.5f
+            text = browseEntryLabel(entry)
+            textSize = 9f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#101113"))
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(0, dp(5), 0, 0)
-        })
-        val stateTag = if (handle in homeNewHandles) "新" else "已导入"
-        cell.addView(TextView(this).apply {
-            text = "${fmtSize(info.compressedSize)} · $stateTag"
-            textSize = 9.5f
-            setTextColor(Color.parseColor(if (handle in homeNewHandles) "#4D6B24" else "#77766F"))
-            maxLines = 1
-            setPadding(0, dp(1), 0, 0)
+            setTextColor(Color.parseColor("#FFFDF8"))
+            background = roundedBg("#CC101113", 8)
+            setPadding(dp(7), dp(3), dp(7), dp(3))
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = dp(8)
+            bottomMargin = dp(8)
         })
         return cell
     }
 
-    private fun toggleBrowseSelection(info: ObjectInfo) {
+    private fun toggleBrowseEntry(entry: BrowseEntry) {
         if (busy) return
-        if (info.handle !in homeNewHandles) return
-        if (browseSelected.contains(info.handle)) browseSelected.remove(info.handle) else browseSelected.add(info.handle)
-        updateBrowseCell(info.handle)
+        if (!entry.items.any { it.handle in homeNewHandles }) return
+        val allSelected = entry.items.all { it.handle in browseSelected }
+        for (item in entry.items) {
+            if (allSelected) browseSelected.remove(item.handle) else browseSelected.add(item.handle)
+        }
+        updateBrowseCell(entry)
         refreshBrowseUi()
     }
 
-    private fun updateBrowseCell(handle: Long) {
-        val selected = handle in browseSelected
-        browseCellRoots[handle]?.background = roundedBg(
-            if (selected) "#F4F8DF" else "#FFFDF8", 16, if (selected) "#8FA51F" else "#E6E0D2",
-        )
-        val badge = browseCellBadges[handle]
-        badge?.text = if (selected) "●" else "○"
-        badge?.setTextColor(Color.parseColor(if (selected) "#3E4D2A" else "#9B988E"))
+    private fun updateBrowseCell(entry: BrowseEntry) {
+        val primary = browseEntryPrimary(entry)
+        val selected = entry.items.all { it.handle in browseSelected }
+        browseCellRoots[primary.handle]?.background = roundedBg(if (selected) "#DDFB67" else "#F3F0E7", 21)
+        val badge = browseCellBadges[primary.handle]
+        if (badge != null) {
+            badge.text = if (selected) "✓" else ""
+            badge.background = if (selected) ovalBg("#DDFB67") else ovalBg("#66000000", "#FFFDF8", 1)
+        }
     }
 
     private fun startBrowseThumbLoader(shown: List<ObjectInfo>) {
@@ -3468,26 +4058,35 @@ class MainActivity : Activity() {
     private fun refreshBrowseUi() {
         if (!browseVisible) return
         val connected = client?.sessionOpen == true
-        browseStatusText?.text = when {
-            reconnecting -> "● 重连中"
-            connected -> "● 已连接"
-            else -> "● 未连接"
-        }
-        browseStatusText?.setTextColor(Color.parseColor(when {
-            reconnecting -> "#8A5A13"
-            connected -> "#4D6B24"
-            else -> "#77766F"
-        }))
-        browseSummary?.text = "相机里 ${homeScanItems.size} 项 · 新片 ${homeNewHandles.size} 项 · 当前 ${browseFiltered.size} 项"
+        val model = client?.deviceInfo?.model?.trim()?.takeIf { it.isNotBlank() } ?: "Z 30"
+        browseSummary?.text = "$model · ${homeScanItems.size} 项"
+        browseChips["new"]?.text = "新片 ${homeNewHandles.size}"
         val selectedItems = homeScanItems.filter { it.handle in browseSelected }
         val selBytes = selectedItems.sumOf { it.compressedSize }
-        val videoCount = selectedItems.count { it.kind() == "VIDEO" }
-        browseSelText?.text = if (selectedItems.isEmpty()) "已选 0 项"
-        else "已选 ${selectedItems.size} 项 · ${fmtSize(selBytes)}${if (videoCount > 0) " · 含视频 $videoCount 个" else ""}"
+        val selGroups = selectedItems.groupBy { it.filename.substringBeforeLast('.').lowercase(Locale.US) }
+        val selCount = selGroups.size
+        browseSelectedTop?.text = if (selCount == 0) "已选 0 项" else "已选 $selCount 项 · 约 ${fmtSize(selBytes)}"
+        browseSelText?.text = "已选 $selCount 项"
+        browseSelDetail?.text = if (selCount == 0) {
+            "点选照片，或直接接收新片"
+        } else {
+            val parts = ArrayList<String>()
+            val jpegOnly = selGroups.values.count { g -> g.any { it.kind() == "JPEG" } && g.none { it.kind() == "NEF" } }
+            val paired = selGroups.values.count { g -> g.any { it.kind() == "JPEG" } && g.any { it.kind() == "NEF" } }
+            val nefOnly = selGroups.values.count { g -> g.none { it.kind() == "JPEG" } && g.any { it.kind() == "NEF" } }
+            val videos = selGroups.values.count { g -> g.any { it.kind() == "VIDEO" } }
+            if (jpegOnly > 0) parts.add("$jpegOnly 张 JPEG")
+            if (paired > 0) parts.add("$paired 组 JPEG + RAW")
+            if (nefOnly > 0) parts.add("$nefOnly 张 RAW")
+            if (videos > 0) parts.add("$videos 个视频")
+            parts.joinToString(" · ") + " · ${fmtSize(selBytes)}"
+        }
+        browseClearText?.isEnabled = selCount > 0 && !busy
+        browseClearText?.alpha = if (selCount > 0 && !busy) 1f else 0.4f
         val recvEnabled = connected && !busy && selectedItems.isNotEmpty()
         browseRecvBtn?.isEnabled = recvEnabled
         browseRecvBtn?.alpha = if (recvEnabled) 1f else 0.38f
-        browseRecvBtn?.text = if (selectedItems.isEmpty()) "接收所选" else "接收所选（${selectedItems.size} 项）"
+        browseRecvBtn?.text = if (selCount == 0) "接收所选  →" else "接收 $selCount 项  →"
         browseMoreBtn?.isEnabled = !busy
         browseMoreBtn?.alpha = if (!busy) 1f else 0.5f
     }
@@ -3507,9 +4106,7 @@ class MainActivity : Activity() {
         browseSelected.clear()
         browseFilter = "new"
         browseShowCount = 60
-        homeVisible = false
-        homeRoot.visibility = View.GONE
-        debugRoot.visibility = View.GONE
+        hideAllPages()
         browseRoot.visibility = View.VISIBLE
         browseVisible = true
         updateBrowseChips()
@@ -3555,10 +4152,12 @@ class MainActivity : Activity() {
     @Deprecated("Back closes the browse/debug overlay first")
     override fun onBackPressed() {
         when {
+            transferVisible -> switchUi(true)
             remoteVisible -> switchUi(true)
             inboxVisible -> switchUi(true)
             settingsVisible -> switchUi(true)
             browseVisible -> switchUi(true)
+            guideVisible -> super.onBackPressed()
             !homeVisible -> switchUi(true)
             else -> super.onBackPressed()
         }
@@ -3568,51 +4167,116 @@ class MainActivity : Activity() {
     // Remote capture page (v0.5 first slice): live view + shutter + exposure readout.
     // ---------------------------------------------------------------------
 
+    private fun formatShutterShort(raw: Long): String {
+        if (raw <= 0) return "—"
+        val sec = raw / 10000.0
+        return if (sec >= 1.0) "%.1f s".format(Locale.US, sec) else "1/${Math.round(1.0 / sec)}"
+    }
+
+    private fun exposureModeShort(raw: Long): String = when (raw) {
+        1L -> "M"
+        3L -> "A"
+        4L -> "S"
+        2L, 5L, 6L, 7L, 39L, 40L, 41L, 42L, 43L -> "P"
+        else -> "SCN"
+    }
+
+    private fun updateRemoteExposureTiles(iso: Long?, shutter: Long?, aperture: Long?, ev: Long?, mode: String?) {
+        remoteModeValue?.text = mode ?: "—"
+        remoteShutterValue?.text = if (shutter != null) formatShutterShort(shutter) else "—"
+        remoteApertureValue?.text = if (aperture != null && aperture > 0) "F%.1f".format(Locale.US, aperture / 100.0) else "—"
+        remoteIsoValue?.text = if (iso != null) iso.toString() else "—"
+        remoteEvValue?.text = if (ev != null) "%+.1f".format(Locale.US, ev / 1000.0) else "—"
+        remoteWbValue?.text = "—"
+    }
+
+    private fun resetRemoteTiles() {
+        remoteModeValue?.text = "—"
+        remoteShutterValue?.text = "—"
+        remoteApertureValue?.text = "—"
+        remoteIsoValue?.text = "—"
+        remoteEvValue?.text = "—"
+        remoteWbValue?.text = "—"
+    }
+
+    private fun refreshRemoteLastThumb() {
+        val iv = remoteLastThumb ?: return
+        val f = File(filesDir, "g2_last_capture.jpg")
+        if (!f.exists()) {
+            if (remoteLastThumbModified != -1L) {
+                remoteLastThumbModified = -1L
+                iv.setImageResource(R.drawable.ic_target)
+                iv.setColorFilter(Color.parseColor("#DDFB67"))
+            }
+            return
+        }
+        val lm = f.lastModified()
+        if (lm == remoteLastThumbModified) return
+        remoteLastThumbModified = lm
+        val bmp = BitmapFactory.decodeFile(f.absolutePath)
+        if (bmp != null) {
+            iv.clearColorFilter()
+            iv.setImageBitmap(bmp)
+        } else {
+            iv.setImageResource(R.drawable.ic_target)
+            iv.setColorFilter(Color.parseColor("#DDFB67"))
+        }
+    }
+
     private fun buildRemoteUi(): LinearLayout {
-        val paper = "#F5F2EA"
-        val muted = "#A7AA9F"
         val ink = "#101113"
+        val paper = "#F5F2EA"
         val signal = "#DDFB67"
+        val muted = "#A7AA9F"
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(Color.parseColor(ink))
             visibility = View.GONE
         }
+
+        // Top bar: round back / Z 30 + 遥控拍摄 / connected pill
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(8))
-        }
-        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(8))
         }
-        top.addView(homeLinkButton("← 返回", paper) { switchUi(true) })
-        top.addView(TextView(this).apply {
-            text = "遥控拍摄"
-            textSize = 20f
+        header.addView(roundIconButton(R.drawable.ic_back, paper, "#1D211B", "#353B31", 42) { switchUi(true) })
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        remoteDeviceText = TextView(this).apply {
+            text = "Z 30"
+            textSize = 17f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor(paper))
-            setPadding(dp(6), 0, 0, 0)
+            gravity = Gravity.CENTER
+        }
+        titleCol.addView(remoteDeviceText)
+        titleCol.addView(TextView(this).apply {
+            text = "遥控拍摄"
+            textSize = 10.5f
+            setTextColor(Color.parseColor(muted))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, 0)
         })
-        top.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        top.addView(TextView(this).apply {
-            text = "Z 30"
+        header.addView(titleCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        remoteConnBadge = TextView(this).apply {
+            text = "● 已连接"
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor(signal))
-        })
-        header.addView(top)
-        remoteStatusText = TextView(this).apply {
-            text = "准备取景…"
-            textSize = 13f
-            setTextColor(Color.parseColor("#C9CCBF"))
-            maxLines = 3
-            setPadding(0, dp(5), 0, 0)
+            background = roundedBg("#1D211B", 100, "#353B31")
+            setPadding(dp(10), dp(6), dp(10), dp(6))
         }
-        header.addView(remoteStatusText)
+        header.addView(remoteConnBadge)
         root.addView(header)
 
-        val previewWrap = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        // Rounded live-view card with overlays
+        val previewWrap = FrameLayout(this).apply {
+            background = roundedBg("#0C100B", 22, "#2B3327")
+            clipToOutline = true
+        }
         remoteImage = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "遥控取景画面"
@@ -3620,91 +4284,249 @@ class MainActivity : Activity() {
         previewWrap.addView(remoteImage, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         remotePreviewHint = TextView(this).apply {
             text = "正在启动取景…"
-            textSize = 14f
+            textSize = 13f
             setTextColor(Color.parseColor("#C9CCBF"))
             gravity = Gravity.CENTER
         }
         previewWrap.addView(remotePreviewHint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(previewWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(290)))
 
-        val info = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), 0)
-        }
-        remoteExposureText = TextView(this).apply {
-            text = "ISO — · 快门 — · 光圈 — · EV —"
-            textSize = 13.5f
+        previewWrap.addView(TextView(this).apply {
+            text = "实时取景"
+            textSize = 10.5f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor(paper))
-            setLineSpacing(dp(2).toFloat(), 1.0f)
-        }
-        info.addView(remoteExposureText)
-        remoteLiveInfo = TextView(this).apply {
-            text = "等待第一帧…"
-            textSize = 11f
-            setTextColor(Color.parseColor(muted))
-            setPadding(0, dp(4), 0, 0)
-        }
-        info.addView(remoteLiveInfo)
-        root.addView(info)
-
-        val shutterRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(14), 0, 0)
-        }
-        remoteShutterBtn = Button(this).apply {
-            text = "拍照"
-            isAllCaps = false
-            textSize = 18f
+            background = roundedBg("#66000000", 100)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START).apply {
+            leftMargin = dp(12)
+            topMargin = dp(12)
+        })
+        remoteStateBadge = TextView(this).apply {
+            text = "● 等待取景"
+            textSize = 10.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(ink))
-            background = roundedBg(signal, 46)
-            setPadding(0, 0, 0, 0)
-            minHeight = 0
-            minimumHeight = 0
-            stateListAnimator = null
-            layoutParams = LinearLayout.LayoutParams(dp(92), dp(92))
-            setOnClickListener { remoteShutter() }
+            setTextColor(Color.parseColor(signal))
+            background = roundedBg("#66000000", 100)
+            setPadding(dp(10), dp(5), dp(10), dp(5))
         }
-        shutterRow.addView(remoteShutterBtn)
-        root.addView(shutterRow)
-        root.addView(TextView(this).apply {
-            text = "拍照会先停止取景，写卡完成后自动恢复取景。"
-            textSize = 11f
-            setTextColor(Color.parseColor(muted))
-            gravity = Gravity.CENTER
-            setPadding(0, dp(6), 0, 0)
+        previewWrap.addView(remoteStateBadge, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+            rightMargin = dp(12)
+            topMargin = dp(12)
+        })
+        remoteLiveInfo = TextView(this).apply {
+            text = "640×424"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#F5F2EA"))
+        }
+        previewWrap.addView(remoteLiveInfo, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = dp(12)
+            bottomMargin = dp(12)
+        })
+        previewWrap.addView(TextView(this).apply {
+            text = "本机预览"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#D7DACF"))
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = dp(12)
+            bottomMargin = dp(12)
+        })
+        root.addView(previewWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(260)).apply {
+            leftMargin = dp(16)
+            rightMargin = dp(16)
+            topMargin = dp(2)
         })
 
-        val retryRow = LinearLayout(this).apply {
+        // Caption + retry
+        val capRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, 0)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(8), dp(18), dp(2))
         }
-        remoteRetryBtn = Button(this).apply {
-            text = "重新取景"
-            isAllCaps = false
-            textSize = 13f
+        remoteStatusText = TextView(this).apply {
+            text = "实时取景仅在手机本地显示"
+            textSize = 11f
+            setTextColor(Color.parseColor(muted))
+            maxLines = 2
+        }
+        capRow.addView(remoteStatusText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        remoteRetryBtn = textAction("重新取景", signal, 11.5f) {
+            if (!busy && client?.sessionOpen == true) startRemoteSession()
+        }.apply { visibility = View.GONE }
+        capRow.addView(remoteRetryBtn)
+        root.addView(capRow)
+
+        // Mode toggle: 照片 active, 视频 not supported yet (truthful click hint)
+        val modeWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(18), dp(6), dp(18), 0)
+        }
+        val seg = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundedBg("#1D211B", 100)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        seg.addView(TextView(this).apply {
+            text = "照片"
+            textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor(paper))
-            background = roundedBg("#2B2E2A", 16)
-            setPadding(dp(18), dp(10), dp(18), dp(10))
-            minHeight = 0
-            minimumHeight = 0
-            stateListAnimator = null
-            visibility = View.GONE
-            setOnClickListener { if (!busy && client?.sessionOpen == true) startRemoteSession() }
+            setTextColor(Color.parseColor(ink))
+            background = roundedBg("#F5F2EA", 100)
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+        })
+        seg.addView(TextView(this).apply {
+            text = "视频"
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#8E9585"))
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(8), dp(24), dp(8))
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, "录像暂未支持；当前只做照片遥控。", Toast.LENGTH_SHORT).show()
+            }
+        })
+        modeWrap.addView(seg)
+        root.addView(modeWrap)
+
+        // Six parameter tiles
+        val paramRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(16), dp(10), dp(16), 0)
         }
-        retryRow.addView(remoteRetryBtn)
-        root.addView(retryRow)
+        fun addTile(label: String, initial: String, lime: Boolean = false): TextView {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                background = roundedBg(if (lime) signal else "#1D211B", 15)
+                setPadding(dp(3), dp(8), dp(3), dp(8))
+            }
+            box.addView(TextView(this).apply {
+                text = label
+                textSize = 8.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor(if (lime) ink else "#9FA495"))
+                gravity = Gravity.CENTER
+                maxLines = 1
+            })
+            val value = TextView(this).apply {
+                text = initial
+                textSize = 13.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor(if (lime) ink else paper))
+                gravity = Gravity.CENTER
+                maxLines = 1
+                setPadding(0, dp(2), 0, 0)
+            }
+            box.addView(value)
+            paramRow.addView(box, LinearLayout.LayoutParams(0, dp(57), 1f).apply {
+                if (paramRow.childCount > 0) leftMargin = dp(5)
+            })
+            return value
+        }
+        remoteModeValue = addTile("曝光模式", "—", lime = true)
+        remoteShutterValue = addTile("快门", "—")
+        remoteApertureValue = addTile("光圈", "—")
+        remoteIsoValue = addTile("ISO", "—")
+        remoteEvValue = addTile("补偿", "—")
+        remoteWbValue = addTile("白平衡", "—")
+        root.addView(paramRow)
+
+        // Main controls: AF / white shutter ring / last capture
+        val ctrlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(24), dp(10), dp(24), 0)
+        }
+        val afCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        val afBtn = FrameLayout(this).apply {
+            background = roundedBg("#1D211B", 100, "#353B31")
+            isClickable = true
+            setOnClickListener {
+                Toast.makeText(this@MainActivity, "自动对焦按钮暂未接入；请在相机上按 AF 或半按快门。", Toast.LENGTH_LONG).show()
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = "AF"
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor(paper))
+                gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        }
+        afCol.addView(afBtn, LinearLayout.LayoutParams(dp(64), dp(64)))
+        afCol.addView(TextView(this).apply {
+            text = "对焦"
+            textSize = 10.5f
+            setTextColor(Color.parseColor(muted))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, 0)
+        })
+        ctrlRow.addView(afCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        val shutterCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        val shutter = FrameLayout(this).apply {
+            background = ovalBg(ink, "#F7F4EA", 3)
+            isClickable = true
+            contentDescription = "拍照"
+            setOnClickListener { remoteShutter() }
+            addView(View(this@MainActivity).apply { background = ovalBg("#F7F4EA") }, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
+        }
+        remoteShutterBtn = shutter
+        shutterCol.addView(shutter, LinearLayout.LayoutParams(dp(92), dp(92)))
+        shutterCol.addView(TextView(this).apply {
+            text = "拍照"
+            textSize = 10.5f
+            setTextColor(Color.parseColor(muted))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, 0)
+        })
+        ctrlRow.addView(shutterCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f))
+
+        val recentCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        remoteLastThumb = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = roundedBg("#1D211B", 16, "#353B31")
+            clipToOutline = true
+            contentDescription = "最近拍摄"
+            setOnClickListener { openInboxPage() }
+        }
+        remoteLastThumbModified = -1L
+        remoteLastThumb?.setImageResource(R.drawable.ic_target)
+        remoteLastThumb?.setColorFilter(Color.parseColor("#DDFB67"))
+        recentCol.addView(remoteLastThumb, LinearLayout.LayoutParams(dp(58), dp(58)))
+        recentCol.addView(TextView(this).apply {
+            text = "最近拍摄"
+            textSize = 10.5f
+            setTextColor(Color.parseColor(muted))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, 0)
+        })
+        ctrlRow.addView(recentCol, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(ctrlRow)
 
         root.addView(TextView(this).apply {
-            text = "相机需在 P/A/S/M 照片模式。本页显示真实曝光读数；EV / ISO / 快门 / 光圈的调整仍在调试页。"
-            textSize = 11.5f
-            setTextColor(Color.parseColor(muted))
+            text = "保持相机开机 · 取景期间屏幕常亮   已开启"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#8E9585"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, 0)
+        })
+        root.addView(TextView(this).apply {
+            text = "相机需在 P/A/S/M 照片模式。EV / ISO / 快门 / 光圈在此页只读；调整在调试页。"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#777D70"))
+            gravity = Gravity.CENTER
             setLineSpacing(dp(2).toFloat(), 1.0f)
-            setPadding(dp(20), dp(14), dp(20), dp(16))
+            setPadding(dp(24), dp(5), dp(24), dp(12))
         })
         return root
     }
@@ -3713,22 +4535,26 @@ class MainActivity : Activity() {
         if (busy || reconnecting || client?.sessionOpen != true) return
         val q = loadG1dQueue()
         if (q != null && q.index < q.items.size) return
-        homeVisible = false
-        browseVisible = false
-        browseRoot.visibility = View.GONE
-        homeRoot.visibility = View.GONE
-        debugRoot.visibility = View.GONE
+        hideAllPages()
         remoteRoot.visibility = View.VISIBLE
         remoteVisible = true
         remoteLiveWanted = false
         remotePendingCapture = false
         remoteAutoResumeLive = false
-        remoteExposureText?.text = "ISO — · 快门 — · 光圈 — · EV —"
-        remoteLiveInfo?.text = "启动取景…"
+        remoteDeviceText?.text = client?.deviceInfo?.model?.trim()?.takeIf { it.isNotBlank() } ?: "Z 30"
+        remoteConnBadge?.text = "● 已连接"
+        remoteConnBadge?.setTextColor(Color.parseColor("#DDFB67"))
+        remoteStateBadge?.text = "● 等待取景"
+        remoteStateBadge?.setTextColor(Color.parseColor("#DDFB67"))
+        resetRemoteTiles()
+        remoteLiveInfo?.text = "640×424"
         remotePreviewHint?.visibility = View.VISIBLE
         remotePreviewHint?.text = "正在启动取景…"
         remoteStatusText?.text = "正在启动取景（首次约 2–10 秒）…"
+        remoteRetryBtn?.visibility = View.GONE
         remoteImage?.setImageDrawable(null)
+        remoteLastThumbModified = -1L
+        refreshRemoteLastThumb()
         updateControls()
         startRemoteSession()
     }
@@ -3739,13 +4565,31 @@ class MainActivity : Activity() {
         val canShoot = connected && (remoteLiveWanted || (!busy && !remotePendingCapture))
         remoteShutterBtn?.isEnabled = canShoot
         remoteShutterBtn?.alpha = if (canShoot) 1f else 0.4f
+        remoteConnBadge?.text = when {
+            reconnecting -> "● 重连中"
+            connected -> "● 已连接"
+            else -> "● 未连接"
+        }
+        remoteConnBadge?.setTextColor(Color.parseColor(when {
+            reconnecting -> "#E8C36A"
+            connected -> "#DDFB67"
+            else -> "#A7AA9F"
+        }))
         remoteRetryBtn?.visibility = if (!busy) View.VISIBLE else View.GONE
         remoteRetryBtn?.isEnabled = connected && !busy
-        if (reconnecting) remoteStatusText?.text = "连接断开，正在自动重连…"
+        remoteRetryBtn?.alpha = if (connected && !busy) 1f else 0.45f
+        if (reconnecting) {
+            remoteStatusText?.text = "连接断开，正在自动重连…"
+            remoteStateBadge?.text = "● 重连中"
+            remoteStateBadge?.setTextColor(Color.parseColor("#E8C36A"))
+        }
         if (!connected && !reconnecting) {
             remotePreviewHint?.visibility = View.VISIBLE
             remotePreviewHint?.text = "连接已断开"
+            remoteStateBadge?.text = "● 未连接"
+            remoteStateBadge?.setTextColor(Color.parseColor("#A7AA9F"))
         }
+        refreshRemoteLastThumb()
     }
 
     private fun startRemoteSession() {
@@ -3756,24 +4600,39 @@ class MainActivity : Activity() {
         remotePendingCapture = false
         runTask("遥控取景") {
             try {
-                // Exposure readout first; then one live loop until the user shoots/leaves.
+                // Read-only exposure readout first; then one live loop until the user shoots/leaves.
                 try {
-                    val parts = ArrayList<String>()
-                    for ((code, label) in listOf(0x500F to "ISO", 0x500D to "快门", 0x5007 to "光圈")) {
+                    var iso: Long? = null
+                    var shutter: Long? = null
+                    var aperture: Long? = null
+                    for (code in listOf(0x500F, 0x500D, 0x5007)) {
                         try {
                             val desc = c.getDevicePropDesc(code)
                             val value = decodePtpInt(c.getDevicePropValueRaw(code), desc.dataType)
-                            parts.add(formatExposureValue(code, value))
+                            when (code) {
+                                0x500F -> iso = value
+                                0x500D -> shutter = value
+                                0x5007 -> aperture = value
+                            }
                         } catch (e: Exception) {
                             // An unsupported readout must not prevent live view.
                         }
                     }
-                    val evDesc = c.getDevicePropDesc(0x5010)
-                    val ev = decodePtpInt(c.getDevicePropValueRaw(0x5010), evDesc.dataType)
-                    val summary = (if (parts.isEmpty()) "" else parts.joinToString(" · ") + " · ") + "EV %+.2f".format(Locale.US, ev / 1000.0)
-                    runOnUiThread { if (remoteVisible) remoteExposureText?.text = summary }
+                    var ev: Long? = null
+                    try {
+                        val evDesc = c.getDevicePropDesc(0x5010)
+                        ev = decodePtpInt(c.getDevicePropValueRaw(0x5010), evDesc.dataType)
+                    } catch (_: Exception) {
+                    }
+                    var mode: String? = null
+                    try {
+                        val md = c.getDevicePropDesc(0x500A)
+                        mode = exposureModeShort(decodePtpInt(c.getDevicePropValueRaw(0x500A), md.dataType))
+                    } catch (_: Exception) {
+                    }
+                    runOnUiThread { if (remoteVisible) updateRemoteExposureTiles(iso, shutter, aperture, ev, mode) }
                 } catch (e: Exception) {
-                    runOnUiThread { if (remoteVisible) remoteExposureText?.text = "曝光读数不可用：${e.message ?: e.javaClass.simpleName}" }
+                    runOnUiThread { if (remoteVisible) resetRemoteTiles() }
                 }
                 if (!remoteLiveWanted || !remoteVisible) return@runTask
                 runOnUiThread {
@@ -3781,11 +4640,19 @@ class MainActivity : Activity() {
                         remotePreviewHint?.visibility = View.VISIBLE
                         remotePreviewHint?.text = "正在启动取景…"
                         remoteLiveInfo?.text = "启动取景…"
+                        remoteStateBadge?.text = "● 等待取景"
                     }
                 }
                 appendLog("遥控取景：StartLiveView（相机需在 P/A/S/M 照片模式）")
                 c.startLiveView()
+                runOnUiThread {
+                    if (remoteVisible) {
+                        remoteStateBadge?.text = "● 取景中"
+                        remoteStateBadge?.setTextColor(Color.parseColor("#DDFB67"))
+                    }
+                }
                 setStatus("取景中…")
+                runOnUiThread { if (remoteVisible) remoteStatusText?.text = "实时取景仅在手机本地显示" }
                 var frameCount = 0
                 val t0 = System.nanoTime()
                 var lastInfoAt = 0L
@@ -3804,11 +4671,17 @@ class MainActivity : Activity() {
                         lastInfoAt = now
                         val sec = (now - t0) / 1e9
                         val fps = if (sec > 0) frameCount / sec else 0.0
-                        val info = "${bmp.width}×${bmp.height} · 帧 $frameCount · ${"%.1f".format(Locale.US, fps)} fps"
+                        val info = "${bmp.width}×${bmp.height} · ${"%.1f".format(Locale.US, fps)} fps"
                         runOnUiThread { if (remoteVisible) remoteLiveInfo?.text = info }
                     }
                 }
-                runOnUiThread { if (remoteVisible) remoteLiveInfo?.text = "取景已停止 · 帧 $frameCount" }
+                runOnUiThread {
+                    if (remoteVisible) {
+                        remoteStateBadge?.text = "● 取景停止"
+                        remoteStatusText?.text = "取景已停止 · 帧 $frameCount"
+                        remoteLiveInfo?.text = "640×424"
+                    }
+                }
             } finally {
                 remoteLiveWanted = false
                 runCatching { if (c.liveViewActive) c.stopLiveView() }
@@ -3831,8 +4704,466 @@ class MainActivity : Activity() {
         remoteAutoResumeLive = true
         g2SdramCheck.isChecked = false
         remoteStatusText?.text = "已按快门，等待相机写卡…"
+        remoteStateBadge?.text = "● 拍摄中"
+        remoteStateBadge?.setTextColor(Color.parseColor("#DDFB67"))
         runG2Capture()
     }
+
+    private fun openTransferPage() {
+        if (!::transferRoot.isInitialized) return
+        hideAllPages()
+        transferRoot.visibility = View.VISIBLE
+        transferVisible = true
+        transferListScroll?.scrollTo(0, 0)
+        refreshTransferUi()
+    }
+
+    private fun transferKindShort(kind: String): String = when (kind) {
+        "JPEG" -> "JPG"
+        "NEF" -> "RAW"
+        "VIDEO" -> "MOV"
+        else -> "FILE"
+    }
+
+    private fun transferKindBg(kind: String): String = when (kind) {
+        "JPEG" -> "#DED3B4"
+        "NEF" -> "#C9D4B9"
+        "VIDEO" -> "#1E2823"
+        else -> "#ECE7DC"
+    }
+
+    private fun transferKindFg(kind: String): String = when (kind) {
+        "VIDEO" -> "#F5F2EA"
+        else -> "#3B3D2E"
+    }
+
+    private fun buildTransferUi(): LinearLayout {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.parseColor("#F3F0E7"))
+            visibility = View.GONE
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), 0)
+        }
+        header.addView(roundIconButton(R.drawable.ic_back, "#101113", "#FFFDF8", "#E2DCCF", 40) { switchUi(true) })
+        header.addView(TextView(this).apply {
+            text = "传输"
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#101113"))
+            gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        transferCancelBtn = textAction("取消", "#5D6454", 13f) { confirmCancelTransfer() }
+        header.addView(transferCancelBtn)
+        root.addView(header)
+
+        transferListScroll = ScrollView(this).apply { isFillViewport = true }
+        transferContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(2), dp(18), dp(16))
+        }
+        transferListScroll!!.addView(transferContent!!, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(transferListScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        transferBottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(2), dp(16), dp(14))
+        }
+        root.addView(transferBottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        return root
+    }
+
+    private fun transferPillButton(label: String, bg: String, fg: String, border: String? = null, onClick: () -> Unit): Button =
+        Button(this).apply {
+            text = label
+            isAllCaps = false
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor(fg))
+            background = roundedBg(bg, 18, border)
+            setPadding(dp(14), dp(13), dp(14), dp(13))
+            minHeight = 0
+            minimumHeight = 0
+            stateListAnimator = null
+            setOnClickListener { onClick() }
+        }
+
+    private fun refreshTransferUi() {
+        if (!transferVisible || isFinishing || isDestroyed) return
+        val content = transferContent ?: return
+        val bottom = transferBottom ?: return
+        val q = loadG1dQueue()
+        val scrollY = transferListScroll?.scrollY ?: 0
+        content.removeAllViews()
+        bottom.removeAllViews()
+        if (q == null || q.index >= q.items.size) {
+            transferCancelBtn?.isEnabled = false
+            transferCancelBtn?.alpha = 0.4f
+            content.addView(TextView(this).apply {
+                text = "没有进行中的传输。"
+                textSize = 14f
+                setTextColor(Color.parseColor("#5D6454"))
+                setPadding(0, dp(40), 0, 0)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            bottom.addView(transferPillButton("返回相机", "#101113", "#F7F4EA") { switchUi(true) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
+            return
+        }
+        transferCancelBtn?.isEnabled = true
+        transferCancelBtn?.alpha = 1f
+        val items = q.items
+        val n = items.size
+        val idx = q.index.coerceIn(0, n - 1)
+        val total = items.sumOf { it.size }.coerceAtLeast(1L)
+        val savedBytes = items.take(idx).sumOf { it.size }
+        val cur = items[idx]
+        val part = g1dPartFile.length().coerceIn(0L, cur.size)
+        val progressBytes = (savedBytes + part).coerceAtMost(total)
+        val pct = ((progressBytes.toDouble() / total) * 100.0).toInt().coerceIn(0, 100)
+        val itemPct = if (cur.size > 0) ((part.toDouble() / cur.size) * 100.0).toInt().coerceIn(0, 100) else 0
+        val connected = client?.sessionOpen == true
+        val active = busy && connected
+        val connecting = busy && !connected
+        val autoReconnecting = reconnecting || pendingAutoReconnect
+        val interrupted = !active && (!connected || connecting || autoReconnecting)
+        val paused = !active && !interrupted
+
+        // Eyebrow + hero
+        content.addView(TextView(this).apply {
+            text = if (active) "正在接收 · 请保持相机开机" else "已暂停 · 进度已保留"
+            textSize = 11f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#5D6454"))
+            letterSpacing = 0.03f
+            setPadding(dp(2), dp(6), 0, 0)
+        })
+        content.addView(TextView(this).apply {
+            text = when {
+                active -> "原片，正在回来"
+                interrupted -> "连接断了一下，\n不用重来。"
+                else -> "已暂停，\n进度已保留。"
+            }
+            textSize = 34f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#101113"))
+            setLineSpacing(0f, 0.95f)
+            setPadding(0, dp(6), 0, 0)
+        })
+        content.addView(TextView(this).apply {
+            text = when {
+                active -> "${n} 项中的第 ${idx + 1} 项。中途断开也不会从头再来。"
+                interrupted -> "${idx} 项原片已经安全保存。重新连上 Z 30 后，从这里继续。"
+                else -> "${idx} 项原片已经安全保存。点“继续传输”，从这里接着收。"
+            }
+            textSize = 12.5f
+            setTextColor(Color.parseColor("#4D5545"))
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(0, dp(8), 0, 0)
+        })
+
+        if (interrupted) {
+            val banner = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                background = roundedBg("#FFF3D6", 20, "#EED9AB")
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            banner.addView(TextView(this).apply {
+                text = "!"
+                textSize = 16f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor("#7A4E12"))
+                gravity = Gravity.CENTER
+                background = ovalBg("#F5D88F")
+            }, LinearLayout.LayoutParams(dp(34), dp(34)))
+            val bt = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), 0, 0, 0)
+            }
+            bt.addView(TextView(this).apply {
+                text = if (autoReconnecting || connecting) "正在重新连接 Z 30" else "相机连接已断开"
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor("#3D321F"))
+            })
+            bt.addView(TextView(this).apply {
+                text = "可能是相机休眠、Wi‑Fi 切换或距离过远。确认相机仍开机，并确认手机仍连着 Z 30 的 Wi‑Fi。"
+                textSize = 10.5f
+                setTextColor(Color.parseColor("#6E5B38"))
+                setLineSpacing(dp(2).toFloat(), 1.0f)
+                setPadding(0, dp(3), 0, 0)
+            })
+            banner.addView(bt, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            content.addView(banner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) })
+        }
+
+        // Progress card
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg("#FFFDF8", 26)
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        }
+        val pctRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        pctRow.addView(TextView(this).apply {
+            text = "$pct%"
+            textSize = 42f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#101113"))
+            includeFontPadding = false
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val rightCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.END
+        }
+        rightCol.addView(TextView(this).apply {
+            text = if (active) "剩余 ${n - idx} 项" else "已保存 $idx / $n"
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#101113"))
+            gravity = Gravity.END
+        })
+        rightCol.addView(TextView(this).apply {
+            text = when {
+                active -> "连接稳定"
+                interrupted -> "本地副本安全\n校验已通过"
+                else -> "进度已保留\n可继续传输"
+            }
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#6B705F"))
+            gravity = Gravity.END
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(0, dp(3), 0, 0)
+        })
+        pctRow.addView(rightCol)
+        card.addView(pctRow)
+
+        val track = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = roundedBg("#E9E3D6", 100)
+            clipToOutline = true
+        }
+        val fillWeight = if (pct <= 0) 0f else pct.toFloat().coerceAtLeast(2f)
+        track.addView(View(this).apply { background = roundedBg("#C7E24F", 100) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, fillWeight))
+        track.addView(View(this), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, (100f - fillWeight).coerceAtLeast(0f)))
+        card.addView(track, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(7)).apply { topMargin = dp(12) })
+
+        val bytesRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        bytesRow.addView(TextView(this).apply {
+            text = "${fmtSize(progressBytes)} / ${fmtSize(total)}"
+            textSize = 11.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3E4D2A"))
+        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        bytesRow.addView(TextView(this).apply {
+            text = "$idx 项已保存"
+            textSize = 11f
+            setTextColor(Color.parseColor("#5D6454"))
+        })
+        card.addView(bytesRow)
+        content.addView(card)
+
+        // Item list card
+        val listCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg("#FFFDF8", 24)
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        }
+        for (i in 0 until n) {
+            val item = items[i]
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(10), dp(12), dp(10))
+            }
+            val thumb = FrameLayout(this).apply {
+                background = roundedBg(transferKindBg(item.kind), 12)
+                addView(TextView(this@MainActivity).apply {
+                    text = transferKindShort(item.kind)
+                    textSize = 9f
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(Color.parseColor(transferKindFg(item.kind)))
+                    gravity = Gravity.CENTER
+                }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            }
+            row.addView(thumb, LinearLayout.LayoutParams(dp(42), dp(42)))
+            val tc = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), 0, dp(6), 0)
+            }
+            tc.addView(TextView(this).apply {
+                text = item.filename
+                textSize = 12.5f
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(Color.parseColor("#101113"))
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.MIDDLE
+            })
+            tc.addView(TextView(this).apply {
+                text = "${fmtSize(item.size)} · ${when (item.kind) { "NEF" -> "RAW"; "VIDEO" -> "视频"; else -> "JPEG" }}"
+                textSize = 10f
+                setTextColor(Color.parseColor("#77766F"))
+                setPadding(0, dp(2), 0, 0)
+            })
+            row.addView(tc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+            val statusCol = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END
+            }
+            when {
+                i < idx -> {
+                    statusCol.addView(TextView(this).apply {
+                        text = "✓ 已保存"
+                        textSize = 11.5f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(Color.parseColor("#4D6B24"))
+                    })
+                }
+                i == idx -> {
+                    statusCol.addView(TextView(this).apply {
+                        text = if (active) "${itemPct}%" else "已暂停"
+                        textSize = 12f
+                        setTypeface(typeface, Typeface.BOLD)
+                        setTextColor(Color.parseColor(if (active) "#101113" else "#8A8B80"))
+                    })
+                    if (!active) {
+                        statusCol.addView(TextView(this).apply {
+                            text = "${fmtSize(part)} 已下载"
+                            textSize = 9f
+                            setTextColor(Color.parseColor("#8A8B80"))
+                            setPadding(0, dp(2), 0, 0)
+                        })
+                    }
+                }
+                else -> {
+                    row.alpha = if (interrupted || paused) 0.6f else 0.82f
+                    statusCol.addView(TextView(this).apply {
+                        text = "等待中"
+                        textSize = 11f
+                        setTextColor(Color.parseColor("#8A8B80"))
+                    })
+                }
+            }
+            row.addView(statusCol)
+            listCard.addView(row)
+            if (i < n - 1) {
+                listCard.addView(View(this).apply { setBackgroundColor(Color.parseColor("#EFEADD")) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                    leftMargin = dp(64)
+                    rightMargin = dp(12)
+                })
+            }
+        }
+        content.addView(listCard)
+
+        content.addView(TextView(this).apply {
+            text = "✓  每项传输完成后都会校验并写入相册 / 收件箱；未完成文件不会出现在相册里。"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#5D6454"))
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(dp(2), dp(12), dp(2), 0)
+        })
+
+        // Bottom actions
+        if (active) {
+            val pauseLabel = if (g1dPauseRequested) "正在暂停…" else "暂停传输"
+            val pauseBtn = transferPillButton(pauseLabel, "#FFFDF8", "#101113", "#DCD6C8") {
+                if (!g1dPauseRequested && !busy) {
+                    g1dPauseRequested = true
+                    appendLog("G1d 暂停请求：当前块结束后暂停；进度保留")
+                    refreshTransferUi()
+                } else if (!g1dPauseRequested) {
+                    g1dPauseRequested = true
+                    appendLog("G1d 暂停请求：当前块结束后暂停；进度保留")
+                    refreshTransferUi()
+                }
+            }
+            pauseBtn.isEnabled = !g1dPauseRequested
+            pauseBtn.alpha = if (g1dPauseRequested) 0.6f else 1f
+            bottom.addView(pauseBtn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
+        } else if (interrupted) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val later = transferPillButton("稍后继续", "#FFFDF8", "#101113", "#DCD6C8") { switchUi(true) }
+            row.addView(later, LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(8) })
+            val retryLabel = when {
+                autoReconnecting || connecting -> "正在重连…"
+                else -> "重新连接 Z 30"
+            }
+            val retry = transferPillButton(retryLabel, "#101113", "#F7F4EA") { transferRetryConnection() }
+            retry.isEnabled = !autoReconnecting && !connecting && !busy && !reconnecting
+            retry.alpha = if (retry.isEnabled) 1f else 0.55f
+            row.addView(retry, LinearLayout.LayoutParams(0, dp(50), 1.45f))
+            bottom.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val later = transferPillButton("稍后继续", "#FFFDF8", "#101113", "#DCD6C8") { switchUi(true) }
+            row.addView(later, LinearLayout.LayoutParams(0, dp(50), 1f).apply { rightMargin = dp(8) })
+            val cont = transferPillButton("继续传输", "#101113", "#DDFB67") {
+                if (!busy && client?.sessionOpen == true) runG1dCollect(30)
+            }
+            cont.isEnabled = !busy && connected
+            cont.alpha = if (cont.isEnabled) 1f else 0.55f
+            row.addView(cont, LinearLayout.LayoutParams(0, dp(50), 1.45f))
+            bottom.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        transferListScroll?.post { transferListScroll?.scrollTo(0, scrollY) }
+    }
+
+    private fun transferRetryConnection() {
+        if (busy) return
+        if (client?.sessionOpen == true) {
+            if (loadG1dQueue()?.let { it.index < it.items.size } == true) runG1dCollect(30)
+            return
+        }
+        if (reconnecting) return
+        if (currentWifiNetwork() == null) {
+            Toast.makeText(this, "请先在系统 Wi‑Fi 里连接 Z 30 的热点，再点重新连接。", Toast.LENGTH_LONG).show()
+            return
+        }
+        resumeQueueAfterConnect = true
+        connectManual()
+    }
+
+    private fun confirmCancelTransfer() {
+        val pending = loadG1dQueue()?.let { it.index < it.items.size } == true
+        if (!pending) {
+            switchUi(true)
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("取消本次传输？")
+            .setMessage("已保存的项会保留；未完成的队列和临时进度会清空，之后需要重新选择。")
+            .setNegativeButton("继续传输", null)
+            .setPositiveButton("取消传输") { _, _ ->
+                if (busy) {
+                    g1dCancelRequested = true
+                    g1dPauseRequested = true
+                    appendLog("G1d 取消请求：当前块结束后停止并清空未完成队列")
+                } else {
+                    autoReconnectWanted = false
+                    pendingAutoReconnect = false
+                    clearG1dQueueFiles()
+                    clearG1dStateFiles()
+                    g1dPauseRequested = false
+                    g1dCancelRequested = false
+                    g1dUserPaused = false
+                    appendLog("G1d 已取消：已保存的项保留；未完成队列已清空。")
+                    setStatus("G1d 已取消")
+                    switchUi(true)
+                }
+            }
+            .show()
+    }
+
 
     // ---------------------------------------------------------------------
     // Inbox / recent receives page (v0.6 first slice)
@@ -3843,67 +5174,94 @@ class MainActivity : Activity() {
     private fun buildInboxUi(): LinearLayout {
         val ink = Color.parseColor("#101113")
         val muted = Color.parseColor("#77766F")
-        val paper = Color.parseColor("#F5F2EA")
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(paper)
+            setBackgroundColor(Color.parseColor("#F3F0E7"))
             visibility = View.GONE
         }
+
         val header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(12), dp(20), 0)
-        }
-        val topRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), dp(12), dp(16), 0)
         }
-        topRow.addView(homeLinkButton("← 返回") { switchUi(true) })
-        topRow.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        topRow.addView(TextView(this).apply {
-            text = "本地记录"
-            textSize = 11f
+        header.addView(roundIconButton(R.drawable.ic_back, "#101113", "#FFFDF8", "#E2DCCF", 40) { switchUi(true) })
+        val hc = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+        }
+        hc.addView(TextView(this).apply {
+            text = "最近接收"
+            textSize = 10.5f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(muted)
+            setTextColor(Color.parseColor("#5D6454"))
         })
-        header.addView(topRow)
-        header.addView(TextView(this).apply {
+        hc.addView(TextView(this).apply {
             text = "收件箱"
-            textSize = 27f
+            textSize = 30f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(ink)
-            setPadding(0, dp(6), 0, 0)
+            includeFontPadding = false
         })
-        header.addView(TextView(this).apply {
-            text = "最近接收 · 最新在前 · 点按打开，右侧分享"
-            textSize = 13f
-            setTextColor(muted)
-            setPadding(0, dp(4), 0, dp(2))
-        })
-        inboxSummary = TextView(this).apply {
-            text = "已记录 0 项"
-            textSize = 12f
-            setTextColor(muted)
-            setPadding(0, 0, 0, dp(4))
-        }
-        header.addView(inboxSummary)
+        header.addView(hc, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        inboxManageBtn = textAction("管理", "#3E4D2A", 13f) { showInboxManageDialog() }
+        header.addView(inboxManageBtn)
         root.addView(header)
+
+        // Saved banner (this session's latest batch)
+        inboxBanner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg("#E9EFD9", 24, "#D7E2BF")
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val checkCircle = FrameLayout(this).apply {
+            background = ovalBg("#101113")
+            addView(iconView(R.drawable.ic_check, "#DDFB67", 18), FrameLayout.LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        }
+        inboxBanner!!.addView(checkCircle, LinearLayout.LayoutParams(dp(38), dp(38)))
+        val bannerText = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+        }
+        inboxBannerTitle = TextView(this).apply {
+            text = "本次 0 项已接收"
+            textSize = 13.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(ink)
+        }
+        bannerText.addView(inboxBannerTitle)
+        inboxBannerSub = TextView(this).apply {
+            text = "相册「NikonLink」· 清理 App 数据不影响系统相册"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#4D5545"))
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(0, dp(3), 0, 0)
+        }
+        bannerText.addView(inboxBannerSub)
+        inboxBanner!!.addView(bannerText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        root.addView(inboxBanner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = dp(16)
+            rightMargin = dp(16)
+            topMargin = dp(12)
+        })
 
         val chipScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            setPadding(dp(16), dp(4), dp(16), dp(6))
+            setPadding(dp(14), dp(10), dp(14), dp(8))
         }
         val chipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        for ((key, label) in listOf("all" to "全部", "photo" to "照片", "raw" to "RAW", "video" to "视频")) {
+        for ((key, label) in listOf("batch" to "本次拍摄", "all" to "全部", "photo" to "照片", "video" to "视频")) {
             val chip = TextView(this).apply {
                 text = label
-                textSize = 13f
+                textSize = 12.5f
                 setTypeface(typeface, Typeface.BOLD)
                 gravity = Gravity.CENTER
-                setPadding(dp(13), dp(7), dp(13), dp(7))
+                setPadding(dp(14), dp(8), dp(14), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { rightMargin = dp(8) }
+                ).apply { rightMargin = dp(7) }
                 setOnClickListener { applyInboxFilter(key) }
             }
             inboxChips[key] = chip
@@ -3916,7 +5274,7 @@ class MainActivity : Activity() {
         inboxListScroll = listScroll
         inboxList = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(2), dp(12), dp(8))
+            setPadding(dp(14), dp(2), dp(14), dp(6))
         }
         inboxEmpty = TextView(this).apply {
             text = "还没有接收记录。\n回到相机页连接并收新片后，这里会按时间列出。"
@@ -3926,32 +5284,98 @@ class MainActivity : Activity() {
             setLineSpacing(dp(3).toFloat(), 1.0f)
             setPadding(dp(16), dp(60), dp(16), dp(60))
         }
-        inboxList.addView(inboxEmpty, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         listScroll.addView(inboxList, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(listScroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundedBg("#FFFDF8", 0)
-            setPadding(dp(16), dp(8), dp(16), dp(12))
+        inboxMoreBtn = Button(this).apply {
+            text = "显示更多"
+            isAllCaps = false
+            textSize = 12f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#3E4D2A"))
+            background = null
+            minHeight = 0
+            minimumHeight = 0
+            stateListAnimator = null
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setOnClickListener { loadMoreInbox() }
+            visibility = View.GONE
         }
-        inboxMoreBtn = homeSecondaryButton("更多") { loadMoreInbox() }
-        inboxMoreBtn.visibility = View.GONE
-        bottom.addView(inboxMoreBtn)
-        root.addView(bottom)
+
+        inboxFootText = TextView(this).apply {
+            text = "本地副本 — · 清理 App 数据不影响系统相册原片"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#6B705F"))
+            setLineSpacing(dp(2).toFloat(), 1.0f)
+            setPadding(dp(20), dp(4), dp(20), dp(2))
+        }
+        root.addView(inboxFootText)
+
+        val bottomWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(14), dp(2), dp(14), dp(14))
+        }
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = roundedBg("#101113", 28)
+            setPadding(dp(16), dp(12), dp(12), dp(12))
+        }
+        val bottomText = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        inboxSelText = TextView(this).apply {
+            text = "已选 0 项"
+            textSize = 15.5f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F7F4EA"))
+        }
+        bottomText.addView(inboxSelText)
+        inboxSelDetail = TextView(this).apply {
+            text = "点按卡片打开；点右上角圆圈选择"
+            textSize = 10f
+            setTextColor(Color.parseColor("#AEB3A6"))
+            maxLines = 2
+            setPadding(0, dp(3), 0, 0)
+        }
+        bottomText.addView(inboxSelDetail)
+        bottom.addView(bottomText, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        inboxShareBtn = homePrimaryButton("分享") { shareInboxSelection() }.apply {
+            textSize = 14f
+            setPadding(dp(22), dp(11), dp(22), dp(11))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44))
+        }
+        bottom.addView(inboxShareBtn)
+        bottomWrap.addView(bottom, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(bottomWrap)
+
         updateInboxChips()
         return root
     }
 
+    private fun inboxLatestBatch(): List<G1HistoryEntry> {
+        if (inboxAll.isEmpty()) return emptyList()
+        val latest = inboxAll.maxByOrNull { it.ts } ?: return emptyList()
+        if (latest.ts <= 0) return emptyList()
+        return inboxAll.filter { it.ts > 0 && Math.abs(it.ts - latest.ts) <= 120_000L }
+    }
+
     private fun updateInboxChips() {
+        val batchCount = inboxLatestBatch().size
+        val labels = mapOf("batch" to "本次拍摄 $batchCount", "all" to "全部", "photo" to "照片", "video" to "视频")
         for ((key, chip) in inboxChips) {
             val selected = key == inboxFilter
-            chip.background = roundedBg(if (selected) "#101113" else "#ECE7DC", 14)
+            chip.text = labels[key] ?: key
+            chip.background = if (selected) {
+                roundedBg("#101113", 100)
+            } else {
+                roundedBg("#F7F4EC", 100, "#DCD6C8")
+            }
             chip.setTextColor(Color.parseColor(if (selected) "#FFFDF8" else "#4D5545"))
         }
     }
 
     private fun inboxFilteredItems(): List<G1HistoryEntry> = when (inboxFilter) {
+        "batch" -> inboxLatestBatch()
         "photo" -> inboxAll.filter { it.kind == "JPEG" || it.kind == "NEF" }
         "raw" -> inboxAll.filter { it.kind == "NEF" }
         "video" -> inboxAll.filter { it.kind == "VIDEO" }
@@ -3960,8 +5384,11 @@ class MainActivity : Activity() {
 
     private fun applyInboxFilter(key: String) {
         if (busy) return
+        if (key != inboxFilter) {
+            inboxSelected.clear()
+            inboxShowCount = 24
+        }
         inboxFilter = key
-        inboxShowCount = 40
         updateInboxChips()
         rebuildInboxList()
     }
@@ -3970,6 +5397,8 @@ class MainActivity : Activity() {
         inboxFiltered = inboxFilteredItems()
         inboxThumbGeneration++
         inboxImageViews.clear()
+        inboxCardRoots.clear()
+        inboxCardBadges.clear()
         inboxList.removeAllViews()
         if (inboxFiltered.isEmpty()) {
             inboxList.addView(inboxEmpty, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
@@ -3977,91 +5406,254 @@ class MainActivity : Activity() {
             return
         }
         val shown = inboxFiltered.take(inboxShowCount)
-        for (e in shown) inboxList.addView(buildInboxRow(e))
+        var i = 0
+        while (i < shown.size) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+            }
+            var added = 0
+            while (added < 2 && i < shown.size) {
+                val card = buildInboxCard(shown[i])
+                row.addView(card, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    if (added == 0) rightMargin = dp(10)
+                })
+                added++
+                i++
+            }
+            while (added < 2) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+                added++
+            }
+            inboxList.addView(row)
+        }
+        if (inboxFiltered.size > shown.size) {
+            inboxMoreBtn.text = "显示更多（剩余 ${inboxFiltered.size - shown.size} 项）"
+            inboxMoreBtn.visibility = View.VISIBLE
+            inboxMoreBtn.isEnabled = !busy
+            inboxList.addView(inboxMoreBtn)
+        } else {
+            inboxMoreBtn.visibility = View.GONE
+        }
         startInboxThumbLoader(shown)
         refreshInboxUi()
     }
 
-    private fun buildInboxRow(e: G1HistoryEntry): LinearLayout {
+    private fun buildInboxCard(e: G1HistoryEntry): LinearLayout {
         val key = inboxKey(e)
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = roundedBg("#FFFDF8", 18, "#E6E0D2")
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { bottomMargin = dp(8) }
+        val selected = key in inboxSelected
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundedBg("#FFFDF8", 20, if (selected) "#101113" else "#E6E0D2")
+            clipToOutline = true
             isClickable = true
             setOnClickListener { openHistoryItem(e) }
+            setOnLongClickListener {
+                toggleInboxSelection(e)
+                true
+            }
         }
-        val frame = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(62), dp(62))
-            background = roundedBg(when (e.kind) { "VIDEO" -> "#2B2E2A"; "NEF" -> "#E9D7A8"; else -> "#ECE7DC" }, 12)
+        inboxCardRoots[key] = card
+
+        val imageFrame = FrameLayout(this).apply {
+            setBackgroundColor(Color.parseColor(when (e.kind) { "VIDEO" -> "#1E2823"; "NEF" -> "#D8C7A2"; else -> "#ECE7DC" }))
         }
-        if (e.kind == "NEF" || !e.uri.startsWith("content://")) {
-            frame.addView(TextView(this).apply {
-                text = when (e.kind) { "NEF" -> "NEF"; "VIDEO" -> "▶"; "JPEG" -> "JPG"; else -> "?" }
-                textSize = 11f
-                setTypeface(typeface, Typeface.BOLD)
-                setTextColor(Color.parseColor(if (e.kind == "VIDEO") "#FFFDF8" else "#4D3A12"))
-                gravity = Gravity.CENTER
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        } else {
+        imageFrame.addView(TextView(this).apply {
+            text = when (e.kind) { "VIDEO" -> "▶"; "NEF" -> "NEF"; else -> "JPEG" }
+            textSize = if (e.kind == "NEF") 24f else 15f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor(when (e.kind) { "VIDEO" -> "#F5F2EA"; "NEF" -> "#5B4A2A"; else -> "#77766F" }))
+            gravity = Gravity.CENTER
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (e.kind != "NEF" && e.uri.startsWith("content://")) {
             val iv = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 contentDescription = e.filename
             }
             inboxImageViews[key] = iv
-            frame.addView(iv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            imageFrame.addView(iv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             inboxThumbs[key]?.let { iv.setImageBitmap(it) }
         }
-        row.addView(frame)
-
-        val textCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(10), 0, dp(6), 0)
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        imageFrame.addView(TextView(this).apply {
+            text = when (e.kind) { "NEF" -> "NEF · RAW"; "VIDEO" -> "MOV"; "JPEG" -> "JPEG"; else -> "FILE" }
+            textSize = 9f
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#FFFDF8"))
+            background = roundedBg("#CC101113", 8)
+            setPadding(dp(7), dp(3), dp(7), dp(3))
+        }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
+            leftMargin = dp(8)
+            bottomMargin = dp(8)
+        })
+        if (e.kind == "VIDEO") {
+            imageFrame.addView(TextView(this).apply {
+                text = "▶"
+                textSize = 14f
+                setTextColor(Color.parseColor("#FFFDF8"))
+                gravity = Gravity.CENTER
+                background = ovalBg("#66000000", "#FFFDF8", 1)
+            }, FrameLayout.LayoutParams(dp(32), dp(32), Gravity.CENTER))
         }
-        textCol.addView(TextView(this).apply {
+        val checkArea = FrameLayout(this).apply {
+            isClickable = true
+            contentDescription = "选择 ${e.filename}"
+            setOnClickListener { toggleInboxSelection(e) }
+        }
+        val badge = TextView(this).apply {
+            text = if (selected) "✓" else ""
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setTextColor(Color.parseColor("#101113"))
+            background = if (selected) ovalBg("#DDFB67") else ovalBg("#66000000", "#FFFDF8", 1)
+        }
+        inboxCardBadges[key] = badge
+        checkArea.addView(badge, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(5)
+            rightMargin = dp(5)
+        })
+        imageFrame.addView(checkArea, FrameLayout.LayoutParams(dp(40), dp(40), Gravity.TOP or Gravity.END).apply {
+            topMargin = dp(2)
+            rightMargin = dp(2)
+        })
+        card.addView(imageFrame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(154)))
+
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(8), dp(10), dp(10))
+        }
+        info.addView(TextView(this).apply {
             text = e.filename
-            textSize = 14f
+            textSize = 12.5f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor("#101113"))
             maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
+            ellipsize = TextUtils.TruncateAt.MIDDLE
         })
-        textCol.addView(TextView(this).apply {
-            text = "${fmtSize(e.size)} · ${e.kind} · ${inboxDestination(e.kind)}"
-            textSize = 11f
+        info.addView(TextView(this).apply {
+            text = "${fmtSize(e.size)} · ${when (e.kind) { "NEF" -> "RAW"; "VIDEO" -> "视频"; else -> "JPEG" }}"
+            textSize = 10f
             setTextColor(Color.parseColor("#77766F"))
             setPadding(0, dp(3), 0, 0)
         })
-        textCol.addView(TextView(this).apply {
-            text = formatHistoryTime(e.ts)
-            textSize = 11f
-            setTextColor(Color.parseColor("#77766F"))
-            setPadding(0, dp(2), 0, 0)
-        })
-        row.addView(textCol)
-
-        val shareBtn = Button(this).apply {
-            text = "分享"
-            isAllCaps = false
-            textSize = 12f
+        info.addView(TextView(this).apply {
+            text = "● 已保存到${inboxDestination(e.kind)}"
+            textSize = 10f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(Color.parseColor("#101113"))
-            background = roundedBg("#ECE7DC", 12)
-            setPadding(dp(10), dp(6), dp(10), dp(6))
-            minHeight = 0
-            minimumHeight = 0
-            stateListAnimator = null
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-            setOnClickListener { shareHistoryItem(e) }
+            setTextColor(Color.parseColor("#4D6B24"))
+            maxLines = 1
+            setPadding(0, dp(3), 0, 0)
+        })
+        card.addView(info)
+        return card
+    }
+
+    private fun toggleInboxSelection(e: G1HistoryEntry) {
+        val key = inboxKey(e)
+        if (key in inboxSelected) inboxSelected.remove(key) else inboxSelected.add(key)
+        updateInboxCard(e)
+        refreshInboxUi()
+    }
+
+    private fun updateInboxCard(e: G1HistoryEntry) {
+        val key = inboxKey(e)
+        val selected = key in inboxSelected
+        inboxCardRoots[key]?.background = roundedBg("#FFFDF8", 20, if (selected) "#101113" else "#E6E0D2")
+        inboxCardBadges[key]?.let { badge ->
+            badge.text = if (selected) "✓" else ""
+            badge.background = if (selected) ovalBg("#DDFB67") else ovalBg("#66000000", "#FFFDF8", 1)
         }
-        row.addView(shareBtn)
-        return row
+    }
+
+    private fun refreshInboxUi() {
+        if (!inboxVisible) return
+        val batch = inboxLatestBatch()
+        inboxBanner?.visibility = if (batch.isEmpty()) View.GONE else View.VISIBLE
+        inboxBannerTitle?.text = "本次 ${batch.size} 项已接收"
+        val batchHasNef = batch.any { it.kind == "NEF" }
+        inboxBannerSub?.text = if (batchHasNef) {
+            "相册「NikonLink」+ App 收件箱 · 清理 App 数据不影响系统相册"
+        } else {
+            "相册「NikonLink」· 清理 App 数据不影响系统相册"
+        }
+        val selectedEntries = inboxAll.filter { inboxKey(it) in inboxSelected }
+        val selectedBytes = selectedEntries.sumOf { it.size }
+        inboxSelText?.text = "已选 ${selectedEntries.size} 项"
+        inboxSelDetail?.text = if (selectedEntries.isEmpty()) {
+            "点按卡片打开；点右上角圆圈选择"
+        } else {
+            "${inboxFiltered.size} 项中的 ${selectedEntries.size} 项 · ${fmtSize(selectedBytes)}"
+        }
+        val canShare = selectedEntries.isNotEmpty() && !busy
+        inboxShareBtn?.isEnabled = canShare
+        inboxShareBtn?.alpha = if (canShare) 1f else 0.38f
+        inboxManageBtn?.isEnabled = !busy
+        inboxManageBtn?.alpha = if (busy) 0.45f else 1f
+        inboxFootText?.text = "本地副本 ${fmtSize(inboxAll.sumOf { it.size })} · 清理 App 数据不影响系统相册原片"
+        inboxMoreBtn?.isEnabled = !busy
+        inboxMoreBtn?.alpha = if (busy) 0.5f else 1f
+        updateInboxChips()
+    }
+
+    private fun loadMoreInbox() {
+        if (busy) return
+        inboxShowCount += 24
+        rebuildInboxList()
+    }
+
+    private fun showInboxManageDialog() {
+        if (busy) return
+        AlertDialog.Builder(this)
+            .setTitle("收件箱管理")
+            .setItems(arrayOf("全选当前列表", "清空选择")) { _, which ->
+                when (which) {
+                    0 -> {
+                        inboxSelected.clear()
+                        inboxFiltered.forEach { inboxSelected.add(inboxKey(it)) }
+                        rebuildInboxList()
+                    }
+                    1 -> {
+                        inboxSelected.clear()
+                        rebuildInboxList()
+                    }
+                }
+            }
+            .setNegativeButton("取消", null)
+            .show()
+    }
+
+    private fun shareInboxSelection() {
+        val selected = inboxAll.filter { inboxKey(it) in inboxSelected }
+        if (selected.isEmpty()) return
+        if (selected.size == 1) {
+            shareHistoryItem(selected[0])
+            return
+        }
+        try {
+            val uris = ArrayList<Uri>()
+            val clip = ClipData.newUri(contentResolver, selected[0].filename, inboxShareUri(selected[0]))
+            uris.add(inboxShareUri(selected[0]))
+            for (i in 1 until selected.size) {
+                val uri = inboxShareUri(selected[i])
+                uris.add(uri)
+                clip.addItem(ClipData.Item(uri))
+            }
+            val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                type = "*/*"
+                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                putExtra(Intent.EXTRA_SUBJECT, "回片 · ${selected.size} 项")
+                putExtra(Intent.EXTRA_TITLE, "回片 · ${selected.size} 项")
+                clipData = clip
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(send, "分享 ${selected.size} 项").apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                clipData = clip
+            }
+            startActivity(chooser)
+        } catch (t: Throwable) {
+            Toast.makeText(this, "分享失败：${t.message ?: t.javaClass.simpleName}", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun inboxDestination(kind: String): String = when (kind) {
@@ -4094,44 +5686,8 @@ class MainActivity : Activity() {
         }, "nl-inbox-thumbs").start()
     }
 
-    private fun refreshInboxUi() {
-        if (!inboxVisible) return
-        inboxSummary?.text = "已记录 ${inboxAll.size} 项 · 当前 ${inboxFiltered.size} 项"
-        val remaining = inboxFiltered.size - inboxShowCount
-        if (remaining > 0) {
-            inboxMoreBtn.visibility = View.VISIBLE
-            inboxMoreBtn.text = "更多（$remaining 项）"
-            inboxMoreBtn.isEnabled = !busy
-            inboxMoreBtn.alpha = if (!busy) 1f else 0.5f
-        } else {
-            inboxMoreBtn.visibility = View.GONE
-        }
-    }
-
-    private fun loadMoreInbox() {
-        if (busy) return
-        inboxShowCount += 40
-        rebuildInboxList()
-    }
-
     private fun openInboxPage() {
-        if (busy) return
-        syncHistoryWithLedger()
-        inboxAll.clear()
-        inboxAll.addAll(readG1History())
-        inboxFilter = "all"
-        inboxShowCount = 40
-        homeVisible = false
-        browseVisible = false
-        homeRoot.visibility = View.GONE
-        browseRoot.visibility = View.GONE
-        debugRoot.visibility = View.GONE
-        remoteRoot.visibility = View.GONE
-        inboxRoot.visibility = View.VISIBLE
-        inboxVisible = true
-        updateInboxChips()
-        rebuildInboxList()
-        inboxListScroll?.scrollTo(0, 0)
+        showTab("inbox")
     }
 
     /** Provider URI with real filename/size metadata; works for JPEG/NEF/video. */
@@ -4356,18 +5912,7 @@ class MainActivity : Activity() {
     }
 
     private fun openSettingsPage() {
-        if (!busy) syncHistoryWithLedger()
-        homeVisible = false
-        browseVisible = false
-        inboxVisible = false
-        homeRoot.visibility = View.GONE
-        browseRoot.visibility = View.GONE
-        remoteRoot.visibility = View.GONE
-        inboxRoot.visibility = View.GONE
-        debugRoot.visibility = View.GONE
-        settingsRoot.visibility = View.VISIBLE
-        settingsVisible = true
-        refreshSettingsUi()
+        showTab("settings")
     }
 
     // ---------------------------------------------------------------------
