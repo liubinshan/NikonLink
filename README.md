@@ -159,7 +159,7 @@ scripts/       文档生成脚本
 - **v0.15 首轮截图对照与修整**：[docs/poc/UI-v0.15-截图对照与修整.md](docs/poc/UI-v0.15-截图对照与修整.md)（Tab 居中、本次批次计数、镜头环）
 - **v0.16 曝光模式属性修正**：[docs/poc/UI-v0.16-曝光模式属性修正.md](docs/poc/UI-v0.16-曝光模式属性修正.md)（0x500A 是 FocusMode；改为 0x500E ExposureProgramMode）
 - **v0.17 引导页出口与调试入口**：[docs/poc/UI-v0.17-引导页出口与调试入口.md](docs/poc/UI-v0.17-引导页出口与调试入口.md)（引导页右上 `设置/调试`、底部 `调试页/退出`、当前目标显示）
-- **Wi‑Fi 同路由器提速分析**：[docs/poc/WiFi-同路由器提速分析-2026-12-23.md](docs/poc/WiFi-同路由器提速分析-2026-12-23.md)（当前 54Mbps 链路瓶颈、5GHz/STA 可行性与试验步骤）
+- **Wi‑Fi 同路由器提速分析**：[docs/poc/WiFi-同路由器提速分析-2026-12-23.md](docs/poc/WiFi-同路由器提速分析-2026-12-23.md)（当前 54Mbps 链路瓶颈、5GHz/STA 可行性与试验步骤） · **详版操作步骤**：[同路由器调试步骤-详版-v0.17](docs/poc/同路由器调试步骤-详版-v0.17.md)
 - **开发/构建说明**：[android/README.md](android/README.md)
 - **研究底稿**：[research/protocol.md](research/protocol.md) · [research/product.md](research/product.md) · [research/architecture.md](research/architecture.md)
 
