@@ -9,7 +9,7 @@ NikonLink · Android 个人影像伴侣
 [![Android 13+](https://img.shields.io/badge/Android-13%2B-3DDC84?logo=android&logoColor=white&style=flat-square)](#安装与使用)
 [![Kotlin](https://img.shields.io/badge/Kotlin-native-7F52FF?logo=kotlin&logoColor=white&style=flat-square)](#技术栈与实现)
 [![Local only](https://img.shields.io/badge/local--only-no%20cloud-101113?style=flat-square)](#隐私与数据)
-[![Version](https://img.shields.io/badge/version-0.18-DDFB67?labelColor=101113&style=flat-square)](android/README.md)
+[![Version](https://img.shields.io/badge/version-0.19-DDFB67?labelColor=101113&style=flat-square)](android/README.md)
 
 **收新片 · 选片 · 遥控拍摄 · 收件箱/分享** —— 全部通过相机自带 Wi‑Fi 在手机本地完成。
 
@@ -72,7 +72,7 @@ NikonLink · Android 个人影像伴侣
 **要求**：Android 13+（minSdk 31）；Nikon Z 30 并开启相机 Wi‑Fi 连接（AP 模式）。当前只在这台 Z 30 / Android 13 手机上验证。
 
 1. 下载仓库内 APK：[`android/artifacts/NikonLink-G0-debug.apk`](android/artifacts/NikonLink-G0-debug.apk)
-   - debug 签名、应用显示名 **回片**、versionName 0.13；SHA‑256 `10aacd313add1220ff0fd2cbfc68be07cefcf11ef12eb1e396ef5d8ee2bc39be`（完整校验见 [android/README.md](android/README.md#快速开始)）。
+   - debug 签名、应用显示名 **回片**、versionName 0.13；SHA‑256 `e4897c153ee6e3976b2daf8853612c969f2658996fb5ae68944823264af98455`（完整校验见 [android/README.md](android/README.md#快速开始)）。
    - 也可以发到手机点击安装，或 `adb install -r android/artifacts/NikonLink-G0-debug.apk`。小米手机需允许“通过 USB 安装应用”并确认弹窗。
    - **不是 Google Play 发布版**；首次安装/换签名可能需要先卸载旧包（会清 App 数据，但不会删系统相册里的照片）。
 2. 相机：退出 SnapBridge → 打开 Wi‑Fi 连接 → 记住屏幕上的 SSID / 密码。长期间取景/空闲请把 **c3 待机定时器设为“无限制”**（否则约 65 s 后会退出 LiveView）。
@@ -160,6 +160,7 @@ scripts/       文档生成脚本
 - **v0.16 曝光模式属性修正**：[docs/poc/UI-v0.16-曝光模式属性修正.md](docs/poc/UI-v0.16-曝光模式属性修正.md)（0x500A 是 FocusMode；改为 0x500E ExposureProgramMode）
 - **v0.17 引导页出口与调试入口**：[docs/poc/UI-v0.17-引导页出口与调试入口.md](docs/poc/UI-v0.17-引导页出口与调试入口.md)（引导页右上 `设置/调试`、底部 `调试页/退出`、当前目标显示）
 - **v0.18 同路由器 STA 正式入口**：[docs/poc/UI-v0.18-同路由器STA正式入口.md](docs/poc/UI-v0.18-同路由器STA正式入口.md)（路由模式基准：4MiB 2.65 最佳 / GetObject 更慢；持久 host、模式切换、重连）
+- **v0.19 相机 IP 网段校验**：[docs/poc/UI-v0.19-相机IP网段校验.md](docs/poc/UI-v0.19-相机IP网段校验.md)（手机 IP 提示 + 同 /24 校验 + 前导 0 规范化；修复 `192.168.13.128` 输错）
 - **Wi‑Fi 同路由器提速分析**：[docs/poc/WiFi-同路由器提速分析-2026-12-23.md](docs/poc/WiFi-同路由器提速分析-2026-12-23.md)（54Mbps 瓶颈、5GHz/STA 可行性、**17:24 同路由器实测 2.48 MiB/s 成功**） · **详版操作步骤**：[同路由器调试步骤-详版-v0.17](docs/poc/同路由器调试步骤-详版-v0.17.md)
 - **开发/构建说明**：[android/README.md](android/README.md)
 - **研究底稿**：[research/protocol.md](research/protocol.md) · [research/product.md](research/product.md) · [research/architecture.md](research/architecture.md)

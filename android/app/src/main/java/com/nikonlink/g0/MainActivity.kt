@@ -718,8 +718,14 @@ class MainActivity : Activity() {
 
     private fun connectManual() {
         if (busy || client != null) return
-        val host = hostInput.text.toString().trim().ifBlank { "192.168.1.1" }
+        val rawHost = hostInput.text.toString().trim().ifBlank { "192.168.1.1" }
+        val host = normalizeIpv4(rawHost) ?: rawHost
+        if (host != rawHost) hostInput.setText(host)
         val port = portInput.text.toString().trim().toIntOrNull() ?: 15740
+        val phoneIp = currentWifiIpv4()
+        if (!isApHost(host, port) && phoneIp != null && !sameSubnet24(host, phoneIp)) {
+            appendLog("提示：目标 $host 与手机当前 IP $phoneIp 不在同一网段；同路由器应填 ${phoneIp.substringBeforeLast('.')}.x（例如 192.168.31.x）")
+        }
         lastHost = host
         lastPort = port
         connectGeneration++
@@ -3106,6 +3112,22 @@ class MainActivity : Activity() {
         return nums.joinToString(".")
     }
 
+    private fun currentWifiIpv4(): String? = try {
+        val net = currentWifiNetwork() ?: return null
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return null
+        cm.getLinkProperties(net)?.linkAddresses?.firstOrNull {
+            it.address is java.net.Inet4Address && !it.address.isLoopbackAddress
+        }?.address?.hostAddress
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun sameSubnet24(host: String, phone: String): Boolean {
+        val a = normalizeIpv4(host) ?: return false
+        val b = normalizeIpv4(phone) ?: return true
+        return a.substringBeforeLast('.') == b.substringBeforeLast('.')
+    }
+
     private fun loadConnSettings() {
         try {
             if (g0ConnFile.exists()) {
@@ -3179,9 +3201,11 @@ class MainActivity : Activity() {
 
     private fun guideConnect() {
         if (guideMode == "sta") {
-            val ip = normalizeIpv4(hostInput.text.toString())
-            if (ip == null) {
-                showStaHostDialog(if (normalizeIpv4(hostInput.text.toString()) == null) hostInput.text.toString().trim() else "")
+            val raw = hostInput.text.toString().trim()
+            val ip = normalizeIpv4(raw)
+            val phone = currentWifiIpv4()
+            if (ip == null || (phone != null && !sameSubnet24(ip, phone))) {
+                showStaHostDialog(raw)
                 return
             }
             hostInput.setText(ip)
@@ -3200,15 +3224,23 @@ class MainActivity : Activity() {
             setSingleLine(true)
             setPadding(dp(12), dp(10), dp(12), dp(10))
         }
+        val phoneIp = currentWifiIpv4()
+        val phoneHint = phoneIp ?: "未知"
         AlertDialog.Builder(this)
             .setTitle("同路由器：输入相机 IP")
-            .setMessage("相机先做：设定菜单 → 连接到计算机 → 网络设定 → 创建配置文件 → 搜索Wi‑Fi网络（基础结构模式）。\n相机 IP 在路由器后台的设备列表 / DHCP 客户端里看，和手机同一网段（如 192.168.31.x）。")
+            .setMessage("手机当前 IP：$phoneHint（相机 IP 前三位必须与手机相同，如 ${phoneHint.substringBeforeLast('.')}.x）。\n\n相机先做：设定菜单 → 连接到计算机 → 网络设定 → 创建配置文件 → 搜索Wi‑Fi网络（基础结构模式）。\n相机 IP 在路由器后台的设备列表 / DHCP 客户端里看。")
             .setView(edit)
             .setNegativeButton("取消", null)
             .setPositiveButton("保存并连接") { _, _ ->
                 val ip = normalizeIpv4(edit.text.toString())
                 if (ip == null) {
                     Toast.makeText(this, "IP 格式不对，例如 192.168.31.128", Toast.LENGTH_SHORT).show()
+                    showStaHostDialog(edit.text.toString())
+                    return@setPositiveButton
+                }
+                val phoneNow = currentWifiIpv4()
+                if (phoneNow != null && !sameSubnet24(ip, phoneNow)) {
+                    Toast.makeText(this, "相机 IP 要和手机同网段：手机是 $phoneNow，应填 ${phoneNow.substringBeforeLast('.')}.x；你填的是 $ip", Toast.LENGTH_LONG).show()
                     showStaHostDialog(edit.text.toString())
                     return@setPositiveButton
                 }
