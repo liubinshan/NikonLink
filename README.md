@@ -9,13 +9,13 @@ NikonLink · Android 个人影像伴侣
 [![Android 13+](https://img.shields.io/badge/Android-13%2B-3DDC84?logo=android&logoColor=white&style=flat-square)](#安装与使用)
 [![Kotlin](https://img.shields.io/badge/Kotlin-native-7F52FF?logo=kotlin&logoColor=white&style=flat-square)](#技术栈与实现)
 [![Local only](https://img.shields.io/badge/local--only-no%20cloud-101113?style=flat-square)](#隐私与数据)
-[![Version](https://img.shields.io/badge/version-0.15-DDFB67?labelColor=101113&style=flat-square)](android/README.md)
+[![Version](https://img.shields.io/badge/version-0.16-DDFB67?labelColor=101113&style=flat-square)](android/README.md)
 
 **收新片 · 选片 · 遥控拍摄 · 收件箱/分享** —— 全部通过相机自带 Wi‑Fi 在手机本地完成。
 
 <img src="docs/assets/wireframes/02-home.png" width="160" alt="首页设计示意"> <img src="docs/assets/wireframes/04-camera-gallery.png" width="160" alt="选片设计示意"> <img src="docs/assets/wireframes/03-remote.png" width="160" alt="遥控设计示意">
 
-<sub>上排为 v0.2 设计示意；**v0.14 已按 01–06 示意图重做正式 UI**（引导 / 首页 / 选片 / 遥控 / 传输 / 收件箱），v0.15 按首轮真机截图修整（Tab 居中 / 本次数量 / 曝光模式 / 镜头环），实机以 APK 为准。设计稿见 [设计文档](docs/NikonLink-设计文档-v0.2.pdf)；落地说明见 [UI-v0.14](docs/poc/UI-v0.14-按示意图重做正式UI.md) 与 [UI-v0.15 截图修整](docs/poc/UI-v0.15-截图对照与修整.md)。</sub>
+<sub>上排为 v0.2 设计示意；**v0.14 已按 01–06 示意图重做正式 UI**（引导 / 首页 / 选片 / 遥控 / 传输 / 收件箱），v0.15 按首轮真机截图修整（Tab 居中 / 本次数量 / 曝光模式 / 镜头环），实机以 APK 为准。设计稿见 [设计文档](docs/NikonLink-设计文档-v0.2.pdf)；落地说明见 [UI-v0.14](docs/poc/UI-v0.14-按示意图重做正式UI.md)、[UI-v0.15 截图修整](docs/poc/UI-v0.15-截图对照与修整.md) 与 [UI-v0.16](docs/poc/UI-v0.16-曝光模式属性修正.md)。</sub>
 
 </div>
 
@@ -72,7 +72,7 @@ NikonLink · Android 个人影像伴侣
 **要求**：Android 13+（minSdk 31）；Nikon Z 30 并开启相机 Wi‑Fi 连接（AP 模式）。当前只在这台 Z 30 / Android 13 手机上验证。
 
 1. 下载仓库内 APK：[`android/artifacts/NikonLink-G0-debug.apk`](android/artifacts/NikonLink-G0-debug.apk)
-   - debug 签名、应用显示名 **回片**、versionName 0.13；SHA‑256 `292d3d0a1ae462ce13dd8c4f890f1ee786049a820f76e2ae6d1832e45f05db56`（完整校验见 [android/README.md](android/README.md#快速开始)）。
+   - debug 签名、应用显示名 **回片**、versionName 0.13；SHA‑256 `70144c5b8795f504d4f3688f7ac2b1cd229b4b6cdf156bc17e550406355b073a`（完整校验见 [android/README.md](android/README.md#快速开始)）。
    - 也可以发到手机点击安装，或 `adb install -r android/artifacts/NikonLink-G0-debug.apk`。小米手机需允许“通过 USB 安装应用”并确认弹窗。
    - **不是 Google Play 发布版**；首次安装/换签名可能需要先卸载旧包（会清 App 数据，但不会删系统相册里的照片）。
 2. 相机：退出 SnapBridge → 打开 Wi‑Fi 连接 → 记住屏幕上的 SSID / 密码。长期间取景/空闲请把 **c3 待机定时器设为“无限制”**（否则约 65 s 后会退出 LiveView）。
@@ -156,7 +156,8 @@ scripts/       文档生成脚本
 - **开发与验证记录**：[docs/DEVLOG-2026-12-22.md](docs/DEVLOG-2026-12-22.md) · [docs/poc/](docs/poc/)（G0/G1/G2、UI v0.3–v0.13）
 - **更名与图标**：[docs/poc/UI-v0.13-更名回片与图标.md](docs/poc/UI-v0.13-更名回片与图标.md)
 - **v0.14 按示意图重做 UI**：[docs/poc/UI-v0.14-按示意图重做正式UI.md](docs/poc/UI-v0.14-按示意图重做正式UI.md)（落地范围、与示意图差异、真机检查清单）
-- **v0.15 首轮截图对照与修整**：[docs/poc/UI-v0.15-截图对照与修整.md](docs/poc/UI-v0.15-截图对照与修整.md)（Tab 居中、本次批次计数、曝光模式 raw、镜头环）
+- **v0.15 首轮截图对照与修整**：[docs/poc/UI-v0.15-截图对照与修整.md](docs/poc/UI-v0.15-截图对照与修整.md)（Tab 居中、本次批次计数、镜头环）
+- **v0.16 曝光模式属性修正**：[docs/poc/UI-v0.16-曝光模式属性修正.md](docs/poc/UI-v0.16-曝光模式属性修正.md)（0x500A 是 FocusMode；改为 0x500E ExposureProgramMode）
 - **开发/构建说明**：[android/README.md](android/README.md)
 - **研究底稿**：[research/protocol.md](research/protocol.md) · [research/product.md](research/product.md) · [research/architecture.md](research/architecture.md)
 

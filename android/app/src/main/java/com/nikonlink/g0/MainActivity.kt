@@ -4629,10 +4629,12 @@ class MainActivity : Activity() {
                     }
                     var mode: String? = null
                     try {
-                        val md = c.getDevicePropDesc(0x500A)
-                        val rawMode = decodePtpInt(c.getDevicePropValueRaw(0x500A), md.dataType)
+                        // PTP: 0x500E = ExposureProgramMode; 0x500A is FocusMode (returns a
+                        // Nikon vendor focus value on this Z 30, e.g. 0x8012).
+                        val md = c.getDevicePropDesc(0x500E)
+                        val rawMode = decodePtpInt(c.getDevicePropValueRaw(0x500E), md.dataType)
                         mode = exposureModeShort(rawMode)
-                        appendLog("遥控：曝光模式 0x500A raw=$rawMode → $mode")
+                        appendLog("遥控：曝光模式 0x500E raw=$rawMode → $mode")
                     } catch (_: Exception) {
                     }
                     runOnUiThread { if (remoteVisible) updateRemoteExposureTiles(iso, shutter, aperture, ev, mode) }

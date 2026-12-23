@@ -38,8 +38,9 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - 小米/部分国产 ROM 若提示 `INSTALL_FAILED_USER_RESTRICTED: Install canceled by user`：在手机上允许“USB 安装/通过 USB 安装应用”，并确认屏幕上的安装弹窗（手机锁屏时收不到确认）。也可以直接把 APK 发到手机点击安装。
 - **v0.13 起应用显示名 = 回片**（项目代号仍 NikonLink；包名 `com.nikonlink.g0` 与数据路径不变）。新自适应图标见 [UI-v0.13 更名回片与图标](../docs/poc/UI-v0.13-更名回片与图标.md)。
 - **v0.14 按设计稿 01–06 重做正式 UI**（连接引导 / 首页 / 选片 / 遥控 / 传输 / 收件箱；底部三 Tab）；详见 [UI-v0.14 按示意图重做正式UI](../docs/poc/UI-v0.14-按示意图重做正式UI.md)。
-- **v0.15 首轮截图修整**：底部 Tab 文字居中、`本次 N 项` 改持久 batch 起点（修复 30 张只显示 25 的 120 s 截断 bug）、曝光模式只映射已知值并记 `0x500A raw` 日志、设备卡镜头环内收；详见 [UI-v0.15 截图对照与修整](../docs/poc/UI-v0.15-截图对照与修整.md)。
-- 仓库里的 [android/artifacts/NikonLink-G0-debug.apk](artifacts/NikonLink-G0-debug.apk) 是本次构建的 APK，可直接侧载试用（debug 签名；换机/重建后签名不同需先卸载）。SHA‑256：`292d3d0a1ae462ce13dd8c4f890f1ee786049a820f76e2ae6d1832e45f05db56`。
+- **v0.15 首轮截图修整**：底部 Tab 文字居中、`本次 N 项` 改持久 batch 起点（修复 30 张只显示 25 的 120 s 截断 bug）、设备卡镜头环内收；详见 [UI-v0.15 截图对照与修整](../docs/poc/UI-v0.15-截图对照与修整.md)。
+- **v0.16 曝光模式属性修正**：0x500A 是 FocusMode（Z 30 返回 0x8012），曝光程序应读 **0x500E ExposureProgramMode**；详见 [UI-v0.16 曝光模式属性修正](../docs/poc/UI-v0.16-曝光模式属性修正.md)。
+- 仓库里的 [android/artifacts/NikonLink-G0-debug.apk](artifacts/NikonLink-G0-debug.apk) 是本次构建的 APK，可直接侧载试用（debug 签名；换机/重建后签名不同需先卸载）。SHA‑256：`70144c5b8795f504d4f3688f7ac2b1cd229b4b6cdf156bc17e550406355b073a`。
 - 本工程 `compileSdk/targetSdk = 35`（本机 SDK 可用版本）；正式版再按设计升到 target 36。
 
 ### 实机步骤
