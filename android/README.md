@@ -41,7 +41,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **v0.15 首轮截图修整**：底部 Tab 文字居中、`本次 N 项` 改持久 batch 起点（修复 30 张只显示 25 的 120 s 截断 bug）、设备卡镜头环内收；详见 [UI-v0.15 截图对照与修整](../docs/poc/UI-v0.15-截图对照与修整.md)。
 - **v0.16 曝光模式属性修正**：0x500A 是 FocusMode（Z 30 返回 0x8012），曝光程序应读 **0x500E ExposureProgramMode**；详见 [UI-v0.16 曝光模式属性修正](../docs/poc/UI-v0.16-曝光模式属性修正.md)。
 - **v0.17 引导页出口**：引导页右上 `设置/调试`、底部 `查看连接帮助 · 调试页 → · 退出 App`、显示当前 host 目标；设置页顶部也加 `调试页 →`；详见 [UI-v0.17 引导页出口与调试入口](../docs/poc/UI-v0.17-引导页出口与调试入口.md)。
-- 仓库里的 [android/artifacts/NikonLink-G0-debug.apk](artifacts/NikonLink-G0-debug.apk) 是本次构建的 APK，可直接侧载试用（debug 签名；换机/重建后签名不同需先卸载）。SHA‑256：`b9bef3cc6d19066abb09d94ef7b6488454e75dd0a5696a2df0480c74b92793b9`。
+- **v0.18 同路由器 STA 正式入口**：路由模式基准 4MiB 2.65 最佳（GetObject 2.47 更慢）；持久化 `mode/sta_host`，引导页 `相机热点 / 同路由器` 切换，首页“同路由器连接”标识；详见 [UI-v0.18 同路由器 STA 正式入口](../docs/poc/UI-v0.18-同路由器STA正式入口.md)。
+- 仓库里的 [android/artifacts/NikonLink-G0-debug.apk](artifacts/NikonLink-G0-debug.apk) 是本次构建的 APK，可直接侧载试用（debug 签名；换机/重建后签名不同需先卸载）。SHA‑256：`10aacd313add1220ff0fd2cbfc68be07cefcf11ef12eb1e396ef5d8ee2bc39be`。
 - 本工程 `compileSdk/targetSdk = 35`（本机 SDK 可用版本）；正式版再按设计升到 target 36。
 
 ### 实机步骤

@@ -164,6 +164,17 @@ class MainActivity : Activity() {
     private var guideConnectBtn: Button? = null
     private var guideHelpText: TextView? = null
     private var guideTargetText: TextView? = null
+    private var guideTitle: TextView? = null
+    private var guideSubtitle: TextView? = null
+    private val guideStepTitles = ArrayList<TextView>()
+    private val guideStepDescs = ArrayList<TextView>()
+    private var guideModeAp: TextView? = null
+    private var guideModeSta: TextView? = null
+    private var guideMode = "ap"
+    private var lastStaHost = ""
+    private var lastStaPort = 15740
+    private var homeModeText: TextView? = null
+    private var homeTransportText: TextView? = null
     private var tabBar: LinearLayout? = null
     private var homeDisconnectLink: TextView? = null
     private var homeNewEyebrow: TextView? = null
@@ -313,6 +324,7 @@ class MainActivity : Activity() {
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM,
         ))
+        loadConnSettings()
         setContentView(container)
         switchUi(true)
         appendLog("G0 调试页就绪。先退出 SnapBridge，并确认相机已打开 Wi‑Fi。")
@@ -748,6 +760,7 @@ class MainActivity : Activity() {
                     lastConnectMode = "A"
                     autoReconnectWanted = true
                     pendingAutoReconnect = false
+                    rememberConnection(host, port)
                     setStatus("已连接：${c.cameraName.ifBlank { "Z 30" }}（手动 Wi‑Fi）")
                     return@runTask
                 } catch (t: Throwable) {
@@ -3080,6 +3093,140 @@ class MainActivity : Activity() {
             if (ring != null) setStroke(dp(ringDp), Color.parseColor(ring))
         }
 
+    private val g0ConnFile get() = File(filesDir, "g0_conn.properties")
+
+    private fun isApHost(host: String, port: Int): Boolean =
+        host.trim() == "192.168.1.1" && port == 15740
+
+    private fun normalizeIpv4(raw: String): String? {
+        val parts = raw.trim().split('.')
+        if (parts.size != 4) return null
+        val nums = parts.map { it.toIntOrNull() ?: return null }
+        if (nums.any { it !in 0..255 }) return null
+        return nums.joinToString(".")
+    }
+
+    private fun loadConnSettings() {
+        try {
+            if (g0ConnFile.exists()) {
+                val p = Properties()
+                FileInputStream(g0ConnFile).use { p.load(it) }
+                guideMode = p.getProperty("mode", "ap") ?: "ap"
+                lastStaHost = p.getProperty("sta_host", "") ?: ""
+                lastStaPort = p.getProperty("sta_port", "15740")?.toIntOrNull() ?: 15740
+            }
+        } catch (_: Throwable) {
+        }
+        if (guideMode == "sta" && lastStaHost.isNotBlank()) {
+            hostInput.setText(lastStaHost)
+            portInput.setText(lastStaPort.toString())
+        } else {
+            guideMode = "ap"
+            hostInput.setText("192.168.1.1")
+            portInput.setText("15740")
+        }
+        lastHost = hostInput.text.toString().trim().ifBlank { "192.168.1.1" }
+        lastPort = portInput.text.toString().trim().toIntOrNull() ?: 15740
+    }
+
+    private fun persistConnSettings() {
+        try {
+            val p = Properties()
+            p.setProperty("mode", guideMode)
+            p.setProperty("sta_host", lastStaHost)
+            p.setProperty("sta_port", lastStaPort.toString())
+            FileOutputStream(g0ConnFile).use { p.store(it, "NikonLink G0 connection settings") }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun rememberConnection(host: String, port: Int) {
+        val sta = !isApHost(host, port)
+        guideMode = if (sta) "sta" else "ap"
+        lastHost = host
+        lastPort = port
+        if (sta) {
+            val canonical = normalizeIpv4(host)
+            lastStaHost = canonical ?: host
+            lastStaPort = port
+        }
+        persistConnSettings()
+        runOnUiThread { if (guideVisible) refreshGuideUi() }
+    }
+
+    private fun chooseGuideMode(mode: String) {
+        if (busy || reconnecting) return
+        if (mode == "sta") {
+            if (lastStaHost.isBlank()) {
+                showStaHostDialog()
+                return
+            }
+            guideMode = "sta"
+            hostInput.setText(lastStaHost)
+            portInput.setText(lastStaPort.toString())
+            lastHost = lastStaHost
+            lastPort = lastStaPort
+        } else {
+            guideMode = "ap"
+            hostInput.setText("192.168.1.1")
+            portInput.setText("15740")
+            lastHost = "192.168.1.1"
+            lastPort = 15740
+        }
+        persistConnSettings()
+        refreshGuideUi()
+    }
+
+    private fun guideConnect() {
+        if (guideMode == "sta") {
+            val ip = normalizeIpv4(hostInput.text.toString())
+            if (ip == null) {
+                showStaHostDialog(if (normalizeIpv4(hostInput.text.toString()) == null) hostInput.text.toString().trim() else "")
+                return
+            }
+            hostInput.setText(ip)
+            lastStaHost = ip
+            lastStaPort = portInput.text.toString().trim().toIntOrNull() ?: 15740
+        }
+        connectManual()
+    }
+
+    private fun showStaHostDialog(prefill: String = "") {
+        if (!::hostInput.isInitialized) return
+        val edit = EditText(this).apply {
+            hint = "192.168.31.128"
+            setText(prefill.ifBlank { lastStaHost })
+            inputType = InputType.TYPE_CLASS_TEXT
+            setSingleLine(true)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        AlertDialog.Builder(this)
+            .setTitle("同路由器：输入相机 IP")
+            .setMessage("相机先做：设定菜单 → 连接到计算机 → 网络设定 → 创建配置文件 → 搜索Wi‑Fi网络（基础结构模式）。\n相机 IP 在路由器后台的设备列表 / DHCP 客户端里看，和手机同一网段（如 192.168.31.x）。")
+            .setView(edit)
+            .setNegativeButton("取消", null)
+            .setPositiveButton("保存并连接") { _, _ ->
+                val ip = normalizeIpv4(edit.text.toString())
+                if (ip == null) {
+                    Toast.makeText(this, "IP 格式不对，例如 192.168.31.128", Toast.LENGTH_SHORT).show()
+                    showStaHostDialog(edit.text.toString())
+                    return@setPositiveButton
+                }
+                guideMode = "sta"
+                lastStaHost = ip
+                lastStaPort = 15740
+                hostInput.setText(ip)
+                portInput.setText("15740")
+                lastHost = ip
+                lastPort = 15740
+                persistConnSettings()
+                refreshGuideUi()
+                updateControls()
+                connectManual()
+            }
+            .show()
+    }
+
     private fun buildGuideUi(): ScrollView {
         val scroll = ScrollView(this).apply {
             setBackgroundColor(Color.parseColor("#101210"))
@@ -3118,21 +3265,23 @@ class MainActivity : Activity() {
         top.addView(textAction("调试", "#DDFB67", 11.5f) { switchUi(false) })
         col.addView(top)
 
-        col.addView(TextView(this).apply {
+        guideTitle = TextView(this).apply {
             text = "把 Z 30\n连到手机上"
             textSize = 38f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor("#F7F5EE"))
             setLineSpacing(0f, 0.95f)
             setPadding(0, dp(22), 0, 0)
-        })
-        col.addView(TextView(this).apply {
+        }
+        col.addView(guideTitle)
+        guideSubtitle = TextView(this).apply {
             text = "不用注册，也不用数据线。连接只发生在你的手机和相机之间。"
             textSize = 13.5f
             setTextColor(Color.parseColor("#AEB3A6"))
             setLineSpacing(dp(3).toFloat(), 1.0f)
             setPadding(0, dp(12), 0, 0)
-        })
+        }
+        col.addView(guideSubtitle)
         col.addView(ImageView(this).apply {
             setImageResource(R.drawable.guide_illustration)
             adjustViewBounds = true
@@ -3178,19 +3327,23 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(12), 0, 0, 0)
             }
-            t.addView(TextView(this).apply {
+            val stv = TextView(this).apply {
                 text = title
                 textSize = 15f
                 setTypeface(typeface, Typeface.BOLD)
                 setTextColor(Color.parseColor("#101113"))
-            })
-            t.addView(TextView(this).apply {
+            }
+            t.addView(stv)
+            guideStepTitles.add(stv)
+            val sdv = TextView(this).apply {
                 text = desc
                 textSize = 12.5f
                 setTextColor(Color.parseColor("#4D5545"))
                 setLineSpacing(dp(2).toFloat(), 1.0f)
                 setPadding(0, dp(3), 0, 0)
-            })
+            }
+            t.addView(sdv)
+            guideStepDescs.add(sdv)
             row.addView(t, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             sheet.addView(row)
         }
@@ -3212,7 +3365,40 @@ class MainActivity : Activity() {
             maxLines = 3
         }
         sheet.addView(guideStatusText)
-        guideConnectBtn = homePrimaryButton("开始查找 Z 30 →") { connectManual() }.apply {
+        val modeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(8), 0, 0)
+        }
+        modeRow.addView(TextView(this).apply {
+            text = "连接方式："
+            textSize = 11f
+            setTextColor(Color.parseColor("#5D6454"))
+            setPadding(0, dp(5), dp(4), dp(5))
+        })
+        guideModeAp = TextView(this).apply {
+            text = "相机热点"
+            textSize = 11.5f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            isClickable = true
+            setOnClickListener { chooseGuideMode("ap") }
+        }
+        modeRow.addView(guideModeAp)
+        modeRow.addView(View(this), LinearLayout.LayoutParams(dp(6), 1))
+        guideModeSta = TextView(this).apply {
+            text = "同路由器"
+            textSize = 11.5f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(5), dp(12), dp(5))
+            isClickable = true
+            setOnClickListener { chooseGuideMode("sta") }
+        }
+        modeRow.addView(guideModeSta)
+        sheet.addView(modeRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        guideConnectBtn = homePrimaryButton("开始查找 Z 30 →") { guideConnect() }.apply {
             textSize = 16f
             setPadding(dp(16), dp(14), dp(16), dp(14))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
@@ -3347,11 +3533,12 @@ class MainActivity : Activity() {
         homeConnBadge = pillLabel("● 已连接", "#DDFB67", "#101113", 11.5f)
         dcTop.addView(homeConnBadge)
         dcTop.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        dcTop.addView(TextView(this).apply {
+        homeModeText = TextView(this).apply {
             text = "相机 Wi‑Fi 直连  ›"
             textSize = 11f
             setTextColor(Color.parseColor("#B7BDAE"))
-        })
+        }
+        dcTop.addView(homeModeText)
         dc.addView(dcTop)
         homeDeviceText = TextView(this).apply {
             text = "Z 30"
@@ -3375,11 +3562,12 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        dcBottom.addView(TextView(this).apply {
+        homeTransportText = TextView(this).apply {
             text = "●  Wi‑Fi 直连 · 本地传输"
             textSize = 11f
             setTextColor(Color.parseColor("#AEB3A6"))
-        })
+        }
+        dcBottom.addView(homeTransportText)
         dcBottom.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
         homeDisconnectLink = textAction("断开", "#C7CCBE", 11.5f) { disconnectFromUi() }
         dcBottom.addView(homeDisconnectLink)
@@ -3526,25 +3714,64 @@ class MainActivity : Activity() {
         if (!guideVisible || isFinishing || isDestroyed) return
         val connected = client?.sessionOpen == true
         val connecting = busy && !connected
+        val sta = guideMode == "sta"
+        guideTitle?.text = if (sta) "把 Z 30\n连到同一个 Wi‑Fi" else "把 Z 30\n连到手机上"
+        guideSubtitle?.text = if (sta) {
+            "手机和相机加入同一个路由器；连接仍只发生在你的手机和相机之间。"
+        } else {
+            "不用注册，也不用数据线。连接只发生在你的手机和相机之间。"
+        }
+        val titles = if (sta) {
+            arrayOf("在相机上加入同一个 Wi‑Fi", "手机连接同一个路由器", "点“开始查找”")
+        } else {
+            arrayOf("打开相机 Wi‑Fi 连接", "用手机连接相机热点", "回到这里，点“开始查找”")
+        }
+        val descs = if (sta) {
+            arrayOf(
+                "设定菜单 → 连接到计算机 → 网络设定 → 创建配置文件 → 搜索Wi‑Fi网络（基础结构模式）",
+                "选择与相机相同的 5 GHz SSID；相机和手机要在同一网段",
+                "相机 IP 由路由器分配；可在下方改（当前目标）",
+            )
+        } else {
+            arrayOf(
+                "设定菜单 → 连接至智能设备 → Wi‑Fi 连接 → 建立 Wi‑Fi 连接",
+                "选择相机显示的 SSID，输入相机屏幕上的密码",
+                "我们会自动识别 Z 30，无需输入 IP 地址",
+            )
+        }
+        for (i in 0 until minOf(3, guideStepTitles.size)) {
+            guideStepTitles[i].text = titles[i]
+            guideStepDescs.getOrNull(i)?.text = descs[i]
+        }
         guideConnectBtn?.isEnabled = !busy && !reconnecting
         guideConnectBtn?.alpha = if (!busy && !reconnecting) 1f else 0.5f
         guideConnectBtn?.text = when {
             reconnecting -> "正在等待相机 Wi‑Fi…"
             connecting -> "正在查找 Z 30…"
+            sta -> "连接同路由器的 Z 30 →"
             else -> "开始查找 Z 30 →"
         }
+        guideModeAp?.background = if (!sta) roundedBg("#DDFB67", 100) else roundedBg("#1D211B", 100, "#353B31")
+        guideModeAp?.setTextColor(Color.parseColor(if (!sta) "#101113" else "#C7CCBE"))
+        guideModeSta?.background = if (sta) roundedBg("#DDFB67", 100) else roundedBg("#1D211B", 100, "#353B31")
+        guideModeSta?.setTextColor(Color.parseColor(if (sta) "#101113" else "#C7CCBE"))
         val st = statusText.text?.toString().orEmpty().trim()
         val failed = !busy && !reconnecting && (st.contains("失败") || st.contains("超时") || st.contains("没有") || st.contains("错误"))
         guideStatusText?.text = when {
             reconnecting -> "连接断开，正在自动重连…"
-            connecting -> st.takeIf { it.isNotBlank() } ?: "正在查找相机，请保持手机 Wi‑Fi 连接相机热点…"
+            connecting -> st.takeIf { it.isNotBlank() } ?: if (sta) "正在查找同路由器的相机…" else "正在查找相机，请保持手机 Wi‑Fi 连接相机热点…"
             failed -> st
+            sta -> "先让手机连上同一个路由器，再点下方按钮。"
             else -> "先让手机连上相机 Wi‑Fi，再点下方按钮。"
         }
         guideStatusText?.setTextColor(Color.parseColor(if (failed) "#9A4A1C" else "#4D5545"))
-        val host = hostInput.text.toString().trim().ifBlank { "192.168.1.1" }
+        val host = hostInput.text.toString().trim()
         val port = portInput.text.toString().trim().ifBlank { "15740" }
-        guideTargetText?.text = "当前目标 $host:$port · 改地址 / 调试页 →"
+        guideTargetText?.text = if (sta) {
+            "当前目标 ${host.ifBlank { "未设置相机 IP" }}:$port · 改相机 IP / 调试页 →"
+        } else {
+            "当前目标 ${host.ifBlank { "192.168.1.1" }}:$port · 改地址 / 调试页 →"
+        }
     }
 
     private fun lastReceiveSummary(): String {
@@ -3572,6 +3799,9 @@ class MainActivity : Activity() {
         homeDeviceText?.text = model
         val fw = di?.deviceVersion?.trim()?.takeIf { it.isNotBlank() }
         homeStatusText?.text = if (fw != null) "固件 $fw · 已为此相机保存连接" else "已为此相机保存连接 · 本地传输"
+        val staHome = guideMode == "sta" || !isApHost(lastHost, lastPort)
+        homeModeText?.text = if (staHome) "同路由器连接  ›" else "相机 Wi‑Fi 直连  ›"
+        homeTransportText?.text = if (staHome) "●  同路由器 · 本地传输" else "●  Wi‑Fi 直连 · 本地传输"
         homeDisconnectLink?.isEnabled = !busy
         homeDisconnectLink?.alpha = if (busy) 0.45f else 1f
 
