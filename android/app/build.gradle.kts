@@ -11,8 +11,8 @@ android {
         applicationId = "com.nikonlink.g0"
         minSdk = 31
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.16"
+        versionCode = 17
+        versionName = "0.17"
     }
 
     buildTypes {

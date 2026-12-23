@@ -163,6 +163,7 @@ class MainActivity : Activity() {
     private var guideStatusText: TextView? = null
     private var guideConnectBtn: Button? = null
     private var guideHelpText: TextView? = null
+    private var guideTargetText: TextView? = null
     private var tabBar: LinearLayout? = null
     private var homeDisconnectLink: TextView? = null
     private var homeNewEyebrow: TextView? = null
@@ -3113,6 +3114,8 @@ class MainActivity : Activity() {
             setTextColor(Color.parseColor("#AEB3A6"))
             letterSpacing = 0.04f
         })
+        top.addView(textAction("设置", "#DDFB67", 11.5f) { openSettingsPage() })
+        top.addView(textAction("调试", "#DDFB67", 11.5f) { switchUi(false) })
         col.addView(top)
 
         col.addView(TextView(this).apply {
@@ -3215,16 +3218,35 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
         }
         sheet.addView(guideConnectBtn)
-        guideHelpText = TextView(this).apply {
-            text = "没有看到相机 Wi‑Fi？  查看连接帮助"
-            textSize = 12.5f
+        sheet.addView(TextView(this).apply {
+            text = "没有看到相机 Wi‑Fi？"
+            textSize = 12f
             setTextColor(Color.parseColor("#5D6454"))
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, 0)
-            isClickable = true
-            setOnClickListener { openSettingsPage() }
+            setPadding(0, dp(10), 0, 0)
+        })
+        val helpRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(2), 0, 0)
         }
-        sheet.addView(guideHelpText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        guideHelpText = textAction("查看连接帮助", "#3E4D2A", 12f) { openSettingsPage() }
+        helpRow.addView(guideHelpText)
+        helpRow.addView(TextView(this).apply { text = "·"; textSize = 12f; setTextColor(Color.parseColor("#9A9C90")); setPadding(dp(2), 0, dp(2), 0) })
+        helpRow.addView(textAction("调试页 →", "#3E4D2A", 12f) { switchUi(false) })
+        helpRow.addView(TextView(this).apply { text = "·"; textSize = 12f; setTextColor(Color.parseColor("#9A9C90")); setPadding(dp(2), 0, dp(2), 0) })
+        helpRow.addView(textAction("退出 App", "#5D6454", 12f) { finish() })
+        sheet.addView(helpRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        guideTargetText = TextView(this).apply {
+            text = "当前目标 192.168.1.1:15740 · 改地址 / 调试页 →"
+            textSize = 10.5f
+            setTextColor(Color.parseColor("#8E9585"))
+            gravity = Gravity.CENTER
+            setPadding(0, dp(5), 0, 0)
+            isClickable = true
+            setOnClickListener { switchUi(false) }
+        }
+        sheet.addView(guideTargetText, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         col.addView(View(this), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)))
         return scroll
     }
@@ -3520,6 +3542,9 @@ class MainActivity : Activity() {
             else -> "先让手机连上相机 Wi‑Fi，再点下方按钮。"
         }
         guideStatusText?.setTextColor(Color.parseColor(if (failed) "#9A4A1C" else "#4D5545"))
+        val host = hostInput.text.toString().trim().ifBlank { "192.168.1.1" }
+        val port = portInput.text.toString().trim().ifBlank { "15740" }
+        guideTargetText?.text = "当前目标 $host:$port · 改地址 / 调试页 →"
     }
 
     private fun lastReceiveSummary(): String {
@@ -5801,6 +5826,7 @@ class MainActivity : Activity() {
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(muted)
         })
+        topRow.addView(textAction("调试页 →", "#3E4D2A", 12f) { switchUi(false) })
         header.addView(topRow)
         header.addView(TextView(this).apply {
             text = "设置"
