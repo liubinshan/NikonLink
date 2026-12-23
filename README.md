@@ -158,6 +158,7 @@ scripts/       文档生成脚本
 - **v0.14 按示意图重做 UI**：[docs/poc/UI-v0.14-按示意图重做正式UI.md](docs/poc/UI-v0.14-按示意图重做正式UI.md)（落地范围、与示意图差异、真机检查清单）
 - **v0.15 首轮截图对照与修整**：[docs/poc/UI-v0.15-截图对照与修整.md](docs/poc/UI-v0.15-截图对照与修整.md)（Tab 居中、本次批次计数、镜头环）
 - **v0.16 曝光模式属性修正**：[docs/poc/UI-v0.16-曝光模式属性修正.md](docs/poc/UI-v0.16-曝光模式属性修正.md)（0x500A 是 FocusMode；改为 0x500E ExposureProgramMode）
+- **Wi‑Fi 同路由器提速分析**：[docs/poc/WiFi-同路由器提速分析-2026-12-23.md](docs/poc/WiFi-同路由器提速分析-2026-12-23.md)（当前 54Mbps 链路瓶颈、5GHz/STA 可行性与试验步骤）
 - **开发/构建说明**：[android/README.md](android/README.md)
 - **研究底稿**：[research/protocol.md](research/protocol.md) · [research/product.md](research/product.md) · [research/architecture.md](research/architecture.md)
 
